@@ -45,5 +45,6 @@
     "tsx": "4.23.12",
     "typescript": "7.0.2",
     "wrangler": "^4.125.0"
-  }
+  },
+  "license": "MIT"
 }
