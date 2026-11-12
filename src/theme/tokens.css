@@ -66,7 +66,7 @@
 }
 
 /* ---------- 2 · SEMANTIC · light ------------------------------------------- */
-:root {
+:root, [data-mode="light"] {
   --canvas: #fafafa;
   --raised: #ffffff;
   --sunken: #f5f5f5;
@@ -104,7 +104,7 @@
 }
 
 @supports (color: color-mix(in lab, red, red)) {
-  :root {
+  :root, [data-mode="light"] {
     --panel-fill: color-mix(in oklab, var(--raised) 60%, transparent);
     --panel-fill-map: color-mix(in oklab, var(--raised) 92%, transparent);
     --panel-fill-solid: color-mix(in oklab, var(--raised) 95%, transparent);
@@ -212,6 +212,27 @@
   --status-planning:           var(--violet);
   --status-announced:          var(--info);
   --status-decommissioned:     var(--danger);
+}
+
+/* Re-declared on any element carrying a mode, so a probe can read either palette. */
+[data-mode] {
+  --status-operational:        var(--success);
+  --status-under-construction: var(--alert);
+  --status-planning:           var(--violet);
+  --status-announced:          var(--info);
+  --status-decommissioned:     var(--danger);
+  --strong-probe:              var(--strong);
+}
+
+/* Chrome transition and scrollbars. */
+:root { --theme-ms: 760ms; }
+:root, [data-mode="light"] {
+  --scrollbar-thumb: var(--stroke-strong);
+  --scrollbar-track: transparent;
+}
+[data-mode="dark"] {
+  --scrollbar-thumb: var(--color-neutral-700);
+  --scrollbar-track: transparent;
 }
 
 [data-mode="dark"] {

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type mapboxgl from 'mapbox-gl';
-import { MapRoot } from './MapRoot.js';
+import { MapRoot, type MapPair } from './MapRoot.js';
 import { FacilitiesLayer } from './FacilitiesLayer.js';
 import { HeadlineBlock } from '../kit/HeadlineBlock.js';
 import { CounterStrip } from '../kit/CounterStrip.js';
@@ -14,7 +13,7 @@ import { TimeDock, type MarketBlock } from './TimeDock.js';
 import { checkAgainstRollups, liveMw, pipelineMw } from '../../lib/capacity.js';
 import { visibleInYear, YEAR_MAX, YEAR_MIN } from '../../lib/timeline.js';
 import { loadFacilities, loadMarkets } from '../../lib/loadData.js';
-import { usePalette } from '../../lib/useStatusColours.js';
+import { usePalette, usePalettes } from '../../lib/useStatusColours.js';
 import { glyphDataUri } from '../../lib/markerImages.js';
 import { getMode, setMode } from '../../theme/map-style.js';
 
@@ -25,9 +24,10 @@ export function FacilityMap() {
   const markets = useMemo(() => loadMarkets(), []);
   const markers = useMemo(() => buildMarkers(facilities), [facilities]);
   const pinned = useMemo(() => facilities.filter((f) => f.pinned === true), [facilities]);
-  const [map, setMap] = useState<mapboxgl.Map | null>(null);
+  const [maps, setMaps] = useState<MapPair | null>(null);
+  const map = maps?.light ?? null;
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
-  const [, setHoveredSlug] = useState<string | null>(null);
+  const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const [dark, setDark] = useState(false);
   const [year, setYear] = useState(YEAR_MAX);
   const [playing, setPlaying] = useState(false);
@@ -48,12 +48,13 @@ export function FacilityMap() {
     setPlaying((p) => !p);
   };
   const palette = usePalette();
+  const palettes = usePalettes();
 
-  const handleReady = useCallback((m: mapboxgl.Map) => {
-    setMap(m);
+  const handleReady = useCallback((m: MapPair) => {
+    setMaps(m);
     setDark(getMode() === 'dark');
   }, []);
-  const handleTeardown = useCallback(() => setMap(null), []);
+  const handleTeardown = useCallback(() => setMaps(null), []);
 
   const toggleMode = useCallback(() => {
     const next = getMode() === 'dark' ? 'light' : 'dark';
@@ -89,13 +90,23 @@ export function FacilityMap() {
       onTeardown={handleTeardown}
     >
       <FacilitiesLayer
-        map={map}
+        map={maps?.light ?? null}
         markers={markers}
-        palette={palette}
+        palette={palettes?.light ?? null}
+        year={year}
+        hoveredId={hoveredSlug}
+        selectedId={selectedSlug}
+        interactive
         onSelect={setSelectedSlug}
         onHover={setHoveredSlug}
+      />
+      <FacilitiesLayer
+        map={maps?.dark ?? null}
+        markers={markers}
+        palette={palettes?.dark ?? null}
         year={year}
-        selectedSlug={selectedSlug}
+        hoveredId={hoveredSlug}
+        selectedId={selectedSlug}
       />
 
       <TimeDock

@@ -1,5 +1,6 @@
 .map-root { position: fixed; inset: 0; }
 .map-root__canvas { position: absolute; inset: 0; }
+.map-root__dark { pointer-events: none; transition-property: opacity; transition-timing-function: ease; }
 .map-root__chrome { position: absolute; inset: 0; pointer-events: none; }
 .map-root__chrome > * { pointer-events: auto; }
 

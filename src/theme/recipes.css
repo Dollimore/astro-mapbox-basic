@@ -162,3 +162,12 @@ button, [role="button"], a { transition: color var(--t-fast) var(--ease); }
   .shimmer::after { animation: none; }
   *, ::before, ::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
 }
+
+/* ---------- themed scrollbars ---------------------------------------------- */
+* { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: var(--radius-stamp); }
+
+/* The chrome follows the mode softly. */
+.glass, .kit-detail { transition: background-color var(--theme-ms) var(--ease), color var(--theme-ms) var(--ease), border-color var(--theme-ms) var(--ease); }

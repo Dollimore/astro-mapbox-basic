@@ -35,3 +35,14 @@ export function usePalette(): Palette | null {
 
   return palette;
 }
+
+
+/** Both palettes at once: the light and dark maps are mounted together. */
+export function usePalettes(): { light: Palette; dark: Palette } | null {
+  const [p, setP] = useState<{ light: Palette; dark: Palette } | null>(null);
+  useEffect(() => {
+    const one = (m: 'light' | 'dark'): Palette => ({ status: statusColours(m), halo: halo(m), ring: ringColour(m) });
+    setP({ light: one('light'), dark: one('dark') });
+  }, []);
+  return p;
+}
