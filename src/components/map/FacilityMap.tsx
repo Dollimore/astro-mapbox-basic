@@ -6,11 +6,11 @@ import { HeadlineBlock } from '../kit/HeadlineBlock.js';
 import { CounterStrip } from '../kit/CounterStrip.js';
 import { ControlStack, ControlButton } from '../kit/ControlStack.js';
 import { LegendCanvas } from '../kit/LegendCanvas.js';
-import { HintToast } from '../kit/HintToast.js';
 import { DetailSidebar, type DetailTone } from '../kit/DetailSidebar.js';
-import { TimeDock } from './TimeDock.js';
+import { TimeDock, type MarketBlock } from './TimeDock.js';
+import { checkAgainstRollups, liveMw, pipelineMw } from '../../lib/capacity.js';
 import { visibleInYear, YEAR_MAX, YEAR_MIN } from '../../lib/timeline.js';
-import { loadFacilities } from '../../lib/loadData.js';
+import { loadFacilities, loadMarkets } from '../../lib/loadData.js';
 import { usePalette } from '../../lib/useStatusColours.js';
 import { glyphDataUri } from '../../lib/markerImages.js';
 import { getMode, setMode } from '../../theme/map-style.js';
@@ -29,6 +29,7 @@ const CENTRE: [number, number] = [103.78, 1.42];
 
 export function FacilityMap() {
   const facilities = useMemo(() => loadFacilities(), []);
+  const markets = useMemo(() => loadMarkets(), []);
   const pinned = useMemo(() => facilities.filter((f) => f.pinned === true), [facilities]);
   const [map, setMap] = useState<mapboxgl.Map | null>(null);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
@@ -66,6 +67,21 @@ export function FacilityMap() {
     setDark(next === 'dark');
   }, []);
 
+  const marketBlocks: MarketBlock[] = useMemo(
+    () =>
+      Object.entries(markets).map(([slug, published]) => {
+        const all = facilities.filter((f) => f.market_slug === slug);
+        const check = checkAgainstRollups(all, published.live_mw, published.pipeline_mw);
+        const visible = all.filter((f) => visibleInYear(f, year));
+        const name = all[0]?.market_name ?? slug;
+        // A derived number that failed the roll-up check is never shown.
+        return check.ok
+          ? { slug, name, live: liveMw(visible), pipeline: pipelineMw(visible), fellBack: false }
+          : { slug, name, live: published.live_mw, pipeline: published.pipeline_mw, fellBack: true };
+      }),
+    [markets, facilities, year],
+  );
+
   const selected = pinned.find((f) => f.slug === selectedSlug) ?? null;
   const operational = pinned.filter((f) => f.status === 'operational').length;
   const dim = 'var(--ink-dim)';
@@ -88,6 +104,7 @@ export function FacilityMap() {
       />
 
       <TimeDock
+        markets={marketBlocks}
         year={year}
         onYear={(y) => { setPlaying(false); setYear(y); }}
         shown={pinned.filter((f) => visibleInYear(f, year)).length}
@@ -137,7 +154,6 @@ export function FacilityMap() {
         onClose={() => setSelectedSlug(null)}
       />
 
-      <HintToast text="Click a marker to inspect it" />
     </MapRoot>
   );
 }

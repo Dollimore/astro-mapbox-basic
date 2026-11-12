@@ -30,5 +30,12 @@
 .time-dock__era b { font-weight: 400; font-size: var(--text-xs); color: var(--ink-dim); white-space: nowrap; }
 .time-dock__note { margin: 0; font-size: var(--text-xs); color: var(--ink-dim); }
 
+.time-dock__markets { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
+.time-dock__market { display: flex; flex-direction: column; gap: var(--s1); }
+.time-dock__market-name { font-size: var(--text-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); }
+.time-dock__live { font-size: var(--text-lg); color: var(--ink-max); }
+.time-dock__pipeline { font-size: var(--text-xs); color: var(--ink-dim); }
+.time-dock__warn { font-size: var(--text-xs); color: var(--alert); }
+
 /* Keep the bottom clear: the legend rides above the dock. */
 .kit-legend { bottom: calc(var(--dock-height, 0px) + var(--s8)); }
