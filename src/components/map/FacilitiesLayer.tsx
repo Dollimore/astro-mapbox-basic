@@ -4,6 +4,7 @@ import type { Facility } from '../../data/schema.js';
 import type { Palette } from '../../lib/useStatusColours.js';
 import { markerImageId, markerImagesRegistered, registerMarkerImages } from '../../lib/markerImages.js';
 import { normaliseType } from '../kit/iconPaths.js';
+import { visibleInYear } from '../../lib/timeline.js';
 
 export type FacilitiesLayerProps = {
   map: mapboxgl.Map | null;
@@ -11,6 +12,7 @@ export type FacilitiesLayerProps = {
   palette: Palette | null;
   hoveredSlug: string | null;
   selectedSlug: string | null;
+  year: number;
   onSelect: (slug: string) => void;
   onHover: (slug: string | null) => void;
 };
@@ -19,10 +21,25 @@ const SOURCE = 'facilities';
 const PINS = 'facilities-pins';
 const RING = 'facilities-ring';
 
-function slugOf(e: mapboxgl.MapMouseEvent): string | null {
+// Fade timing. Mapbox does not transition data-driven paint values, so we tween
+// the per-feature opacity number ourselves and push it through setData.
+const FADE_MS = 400;
+const STAGGER_MS = 40;
+const HIDDEN_BELOW = 0.5;
+
+type Fade = { from: number; to: number; start: number };
+
+const reducedMotion = () =>
+  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** First hit under the cursor that is not faded out. */
+function slugOf(e: mapboxgl.MapMouseEvent, isShown: (slug: string) => boolean): string | null {
   const hits = (e as unknown as { features?: Array<{ properties?: Record<string, unknown> | null }> }).features;
-  const slug = hits?.[0]?.properties?.slug;
-  return typeof slug === 'string' ? slug : null;
+  for (const h of hits ?? []) {
+    const slug = h.properties?.slug;
+    if (typeof slug === 'string' && isShown(slug)) return slug;
+  }
+  return null;
 }
 
 /** A removed map has no style; every call must be skipped. */
@@ -46,7 +63,7 @@ function ringFilter(slugs: Array<string | null>): mapboxgl.ExpressionSpecificati
 }
 
 export function FacilitiesLayer({
-  map, facilities, palette, hoveredSlug, selectedSlug, onSelect, onHover,
+  map, facilities, palette, hoveredSlug, selectedSlug, year, onSelect, onHover,
 }: FacilitiesLayerProps) {
   const cbs = useRef({ onSelect, onHover });
   cbs.current = { onSelect, onHover };
@@ -70,6 +87,32 @@ export function FacilitiesLayer({
   }), [facilities]);
   const hash = useMemo(() => hashString(JSON.stringify(geojson)), [geojson]);
 
+  // Per-facility opacity, tweened by rAF. Starts at the target for the initial
+  // year so nothing fades in on load.
+  const pinnedBySlug = useMemo(() => {
+    const m = new Map<string, Facility>();
+    for (const f of facilities) if (f.pinned) m.set(f.slug, f);
+    return m;
+  }, [facilities]);
+  const opacity = useRef(new Map<string, number>());
+  const fades = useRef(new Map<string, Fade>());
+  const raf = useRef(0);
+  for (const [slug, f] of pinnedBySlug) {
+    if (!opacity.current.has(slug)) opacity.current.set(slug, visibleInYear(f, year) ? 1 : 0);
+  }
+  const geojsonRef = useRef(geojson);
+  geojsonRef.current = geojson;
+  const isShown = useRef((slug: string) => (opacity.current.get(slug) ?? 1) >= HIDDEN_BELOW);
+  const dataWithOpacity = useRef(() => ({
+    ...geojsonRef.current,
+    features: geojsonRef.current.features.map((f) => ({
+      ...f,
+      properties: { ...f.properties, opacity: opacity.current.get(f.properties.slug) ?? 1 },
+    })),
+  }));
+  const mapRef = useRef(map);
+  mapRef.current = map;
+
   useEffect(() => {
     if (!map || !palette) return;
     let disposed = false;
@@ -89,10 +132,10 @@ export function FacilitiesLayer({
 
       const source = map.getSource(SOURCE) as mapboxgl.GeoJSONSource | undefined;
       if (!source) {
-        map.addSource(SOURCE, { type: 'geojson', data: geojson });
+        map.addSource(SOURCE, { type: 'geojson', data: dataWithOpacity.current() });
         appliedHash = hash;
       } else if (appliedHash !== hash) {
-        source.setData(geojson);
+        source.setData(dataWithOpacity.current());
         appliedHash = hash;
       }
 
@@ -121,19 +164,23 @@ export function FacilitiesLayer({
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
           },
+          paint: {
+            'icon-opacity': ['coalesce', ['get', 'opacity'], 1],
+          },
         });
       }
     };
 
     const onClick = (e: mapboxgl.MapMouseEvent) => {
       if (disposed || !alive(map)) return;
-      const slug = slugOf(e);
+      const slug = slugOf(e, isShown.current);
       if (slug) cbs.current.onSelect(slug);
     };
     const onMove = (e: mapboxgl.MapMouseEvent) => {
       if (disposed || !alive(map)) return;
-      map.getCanvas().style.cursor = 'pointer';
-      cbs.current.onHover(slugOf(e));
+      const slug = slugOf(e, isShown.current);
+      map.getCanvas().style.cursor = slug ? 'pointer' : '';
+      cbs.current.onHover(slug);
     };
     const onLeave = () => {
       if (disposed || !alive(map)) return;
@@ -163,6 +210,50 @@ export function FacilitiesLayer({
     if (!map || !alive(map) || !map.getLayer(RING)) return;
     map.setFilter(RING, ringFilter([hoveredSlug, selectedSlug]));
   }, [map, hoveredSlug, selectedSlug]);
+
+  // Year changes: start a staggered fade for every facility whose visibility flipped.
+  useEffect(() => {
+    const now = performance.now();
+    const instant = reducedMotion();
+    const changing: Facility[] = [];
+    for (const [slug, f] of pinnedBySlug) {
+      const to = visibleInYear(f, year) ? 1 : 0;
+      const target = fades.current.get(slug)?.to ?? opacity.current.get(slug) ?? to;
+      if (target !== to) changing.push(f);
+    }
+    changing.sort((a, b) => (a.first_event_year ?? 0) - (b.first_event_year ?? 0) || a.slug.localeCompare(b.slug));
+    changing.forEach((f, i) => {
+      const to = visibleInYear(f, year) ? 1 : 0;
+      fades.current.set(f.slug, {
+        from: opacity.current.get(f.slug) ?? 1 - to,
+        to,
+        start: now + (instant ? 0 : i * STAGGER_MS),
+      });
+    });
+    if (fades.current.size === 0 || raf.current) return;
+
+    const tick = () => {
+      raf.current = 0;
+      const m = mapRef.current;
+      const t = performance.now();
+      for (const [slug, fd] of fades.current) {
+        const p = instant ? 1 : Math.min(1, Math.max(0, (t - fd.start) / FADE_MS));
+        const eased = 1 - Math.pow(1 - p, 3);
+        opacity.current.set(slug, fd.from + (fd.to - fd.from) * eased);
+        if (p >= 1) fades.current.delete(slug);
+      }
+      if (m && alive(m)) {
+        (m.getSource(SOURCE) as mapboxgl.GeoJSONSource | undefined)?.setData(dataWithOpacity.current());
+      }
+      if (fades.current.size > 0) raf.current = requestAnimationFrame(tick);
+    };
+    raf.current = requestAnimationFrame(tick);
+  }, [year, pinnedBySlug]);
+
+  useEffect(() => () => {
+    cancelAnimationFrame(raf.current);
+    raf.current = 0;
+  }, []);
 
   return null;
 }

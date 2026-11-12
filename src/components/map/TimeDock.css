@@ -1,0 +1,43 @@
+.time-dock {
+  position: fixed;
+  bottom: calc(var(--s4) + var(--safe-bottom));
+  left: calc(var(--s4) + var(--chrome-inset-left, 0px));
+  right: calc(var(--s4) + var(--chrome-inset-right, 0px));
+  margin-inline: auto;
+  width: calc(var(--s8) * 16);
+  max-width: calc(100% - var(--s8));
+  padding: var(--s3) var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  z-index: 2;
+  transition: left var(--t-slow) var(--ease), right var(--t-slow) var(--ease);
+}
+.time-dock__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.time-dock__year { font-size: var(--text-xl); font-weight: 600; color: var(--ink-max); line-height: 1; }
+.time-dock__play { padding: var(--s2) var(--s4); font-size: var(--text-sm); }
+.time-dock__track { position: relative; padding-bottom: var(--s6); }
+.time-dock__track input[type="range"] { display: block; width: 100%; accent-color: var(--ink); cursor: pointer; }
+.time-dock__era {
+  position: absolute;
+  top: var(--s4);
+  /* Keep the tick under the native thumb centre (thumb is about --s4 wide). */
+  left: calc(var(--s2) + (100% - var(--s4)) * var(--pos));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.time-dock__tick { width: 1px; height: var(--s2); background: var(--ink-dim); }
+.time-dock__era-label { margin-top: var(--s1); font-size: var(--text-xs); color: var(--ink-dim); white-space: nowrap; }
+.time-dock__note { margin: 0; font-size: var(--text-xs); color: var(--ink-dim); }
+
+/* Keep the bottom of the screen clear: the legend sits above the dock. */
+.map-root .kit-legend {
+  bottom: calc(var(--s4) + var(--safe-bottom) + var(--dock-height, 0px) + var(--s3));
+}
+@media (max-width: 640px) {
+  .time-dock { left: var(--s2); right: var(--s2); bottom: calc(var(--s2) + var(--safe-bottom)); max-width: none; width: auto; }
+  .map-root .kit-legend { bottom: calc(var(--s2) + var(--safe-bottom) + var(--dock-height, 0px) + var(--s2)); }
+}

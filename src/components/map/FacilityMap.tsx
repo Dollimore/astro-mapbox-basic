@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type mapboxgl from 'mapbox-gl';
+import { TimeDock } from './TimeDock.js';
 import { MapRoot } from './MapRoot.js';
 import { FacilitiesLayer } from './FacilitiesLayer.js';
 import { HeadlineBlock } from '../kit/HeadlineBlock.js';
@@ -8,6 +9,7 @@ import { ControlStack, ControlButton } from '../kit/ControlStack.js';
 import { LegendCanvas, type LegendItem } from '../kit/LegendCanvas.js';
 import { DetailSidebar, type DetailTone } from '../kit/DetailSidebar.js';
 import { ICON_PATHS, FACILITY_TYPES, FACILITY_TYPE_ICON } from '../kit/iconPaths.js';
+import { YEAR_MAX, visibleInYear } from '../../lib/timeline.js';
 import { loadFacilities } from '../../lib/loadData.js';
 import { usePalette } from '../../lib/useStatusColours.js';
 import { getMode, setMode } from '../../theme/map-style.js';
@@ -48,6 +50,8 @@ export function FacilityMap() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const [dark, setDark] = useState(false);
+  const [year, setYear] = useState(YEAR_MAX);
+  const shown = useMemo(() => pinned.filter((f) => visibleInYear(f, year)).length, [pinned, year]);
   const palette = usePalette();
 
   const handleReady = useCallback((m: mapboxgl.Map) => {
@@ -65,6 +69,16 @@ export function FacilityMap() {
     setMode(next);
     setDark(next === 'dark');
   }, []);
+
+  // A facility that has faded out can no longer be selected or hovered.
+  useEffect(() => {
+    const hidden = (slug: string | null) => {
+      const f = slug ? pinned.find((p) => p.slug === slug) : null;
+      return !!f && !visibleInYear(f, year);
+    };
+    if (hidden(selectedSlug)) setSelectedSlug(null);
+    if (hidden(hoveredSlug)) setHoveredSlug(null);
+  }, [pinned, year, selectedSlug, hoveredSlug]);
 
   const selected = useMemo(
     () => pinned.find((f) => f.slug === selectedSlug) ?? null,
@@ -98,6 +112,7 @@ export function FacilityMap() {
         palette={palette}
         hoveredSlug={hoveredSlug}
         selectedSlug={selectedSlug}
+        year={year}
         onSelect={setSelectedSlug}
         onHover={setHoveredSlug}
       />
@@ -123,6 +138,8 @@ export function FacilityMap() {
       </ControlStack>
 
       {palette && <LegendCanvas mode="swatches" title="Status and type" items={legendItems} />}
+
+      <TimeDock year={year} onYearChange={setYear} shown={shown} total={pinned.length} />
 
       <DetailSidebar
         open={selected !== null}
