@@ -46,6 +46,9 @@
   --color-blue-800: oklch(42.4% .199 265.638);
   --color-blue-950: oklch(28.2% .091 267.935);
 
+  --color-violet-300: oklch(81.1% .111 293.571);
+  --color-violet-700: oklch(49.1% .27 292.581);
+
   --radius-2xl: 1rem;
   --radius-chip: 0.5rem;
   --radius-stamp: 0.25rem;
@@ -87,6 +90,7 @@
   --danger:        var(--color-red-700);
   --danger-subtle: var(--color-red-200);
   --danger-muted:  var(--color-red-50);
+  --status-violet: var(--color-violet-700);
 
   --price: #18214f;
 
@@ -132,6 +136,7 @@
   --danger:        var(--color-red-300);
   --danger-subtle: var(--color-red-800);
   --danger-muted:  var(--color-red-950);
+  --status-violet: var(--color-violet-300);
 
   --price: #848ec0;
 
@@ -200,10 +205,11 @@
 
   /* Data status accents ride the semantic system, so they re-tune per mode
      automatically — 700-step in light, 300-step in dark. */
-  --status-operational:  var(--success);
-  --status-construction: var(--alert);
-  --status-announced:    var(--info);
-  --status-halted:       var(--danger);
+  --status-operational:       var(--success);
+  --status-under-construction: var(--alert);
+  --status-planning:          var(--info);
+  --status-announced:         var(--status-violet);
+  --status-decommissioned:    var(--danger);
 }
 
 [data-mode="dark"] {
