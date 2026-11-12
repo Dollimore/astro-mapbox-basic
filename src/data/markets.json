@@ -1,0 +1,12 @@
+{
+  "singapore": {
+    "live_mw": 387,
+    "pipeline_mw": 70,
+    "facilities_in_rollup": 10
+  },
+  "johor": {
+    "live_mw": 394,
+    "pipeline_mw": 990,
+    "facilities_in_rollup": 10
+  }
+}

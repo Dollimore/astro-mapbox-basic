@@ -11,6 +11,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "typecheck": "tsc --noEmit",
+    "data": "tsx data-pipeline/build-data.ts",
     "check:secrets": "gitleaks detect --no-banner --redact",
     "test:sabotage": "tsx scripts/checks/sabotage.ts",
     "check:toolchain": "tsx scripts/checks/toolchain.ts",
