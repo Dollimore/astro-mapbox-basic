@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type mapboxgl from 'mapbox-gl';
 import { TimeDock } from './TimeDock.js';
 import { MapRoot } from './MapRoot.js';
+import { StackFanout } from './StackFanout.js';
 import { FacilitiesLayer } from './FacilitiesLayer.js';
 import { HeadlineBlock } from '../kit/HeadlineBlock.js';
 import { CounterStrip } from '../kit/CounterStrip.js';
@@ -13,6 +14,7 @@ import { YEAR_MAX, visibleInYear } from '../../lib/timeline.js';
 import { loadFacilities, loadMarkets } from '../../lib/loadData.js';
 import { usePalette } from '../../lib/useStatusColours.js';
 import { getMode, setMode } from '../../theme/map-style.js';
+import { buildMarkers, isStackId } from '../../lib/campus.js';
 import { titleCase } from '../../lib/format.js';
 import type { Status } from '../../data/schema.js';
 
@@ -27,10 +29,20 @@ function glyphBackground(type: (typeof FACILITY_TYPES)[number]): string {
   return `center / 90% no-repeat url("data:image/svg+xml,${encodeURIComponent(svg)}"), var(--subtle)`;
 }
 
+function stackBackground(colour: string): string {
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>` +
+    `<rect x='9' y='2' width='13' height='13' rx='3' fill='${colour}' fill-opacity='0.55'/>` +
+    `<rect x='2' y='8' width='14' height='14' rx='3' fill='${colour}'/>` +
+    `<circle cx='18' cy='7' r='5' fill='black'/></svg>`;
+  return `center / 120% no-repeat url("data:image/svg+xml,${encodeURIComponent(svg)}"), transparent`;
+}
+
 export function FacilityMap() {
   const facilities = useMemo(() => loadFacilities(), []);
   const markets = useMemo(() => loadMarkets(), []);
   const pinned = useMemo(() => facilities.filter((f) => f.pinned), [facilities]);
+  const markers = useMemo(() => buildMarkers(facilities), [facilities]);
   const [map, setMap] = useState<mapboxgl.Map | null>(null);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
@@ -58,17 +70,23 @@ export function FacilityMap() {
   // A facility that has faded out can no longer be selected or hovered.
   useEffect(() => {
     const hidden = (slug: string | null) => {
-      const f = slug ? pinned.find((p) => p.slug === slug) : null;
+      const f = slug ? (markers.find((m) => m.slug === slug) ?? pinned.find((p) => p.slug === slug)) : null;
       return !!f && !visibleInYear(f, year);
     };
     if (hidden(selectedSlug)) setSelectedSlug(null);
     if (hidden(hoveredSlug)) setHoveredSlug(null);
-  }, [pinned, year, selectedSlug, hoveredSlug]);
+  }, [pinned, markers, year, selectedSlug, hoveredSlug]);
 
   const selected = useMemo(
     () => pinned.find((f) => f.slug === selectedSlug) ?? null,
     [pinned, selectedSlug],
   );
+
+  const openStack = useMemo(
+    () => (isStackId(selectedSlug) ? markers.find((m) => m.slug === selectedSlug) ?? null : null),
+    [markers, selectedSlug],
+  );
+  const closeStack = useCallback(() => setSelectedSlug(null), []);
 
   const legendItems: LegendItem[] = [
     ...(palette
@@ -77,6 +95,7 @@ export function FacilityMap() {
           colour: palette.status[s],
         }))
       : []),
+    ...(palette ? [{ label: 'Campus stack (count, best status)', colour: stackBackground(palette.status.operational) }] : []),
     ...FACILITY_TYPES.filter((t) => t !== 'unknown').map((t) => ({
       label: titleCase(t),
       colour: glyphBackground(t),
@@ -93,7 +112,7 @@ export function FacilityMap() {
     >
       <FacilitiesLayer
         map={map}
-        facilities={facilities}
+        markers={markers}
         palette={palette}
         hoveredSlug={hoveredSlug}
         selectedSlug={selectedSlug}
@@ -125,6 +144,14 @@ export function FacilityMap() {
       {palette && <LegendCanvas mode="swatches" title="Status and type" items={legendItems} />}
 
       <TimeDock year={year} onYearChange={setYear} shown={shown} total={pinned.length} facilities={facilities} markets={markets} />
+
+      <StackFanout
+        map={map}
+        stack={openStack}
+        year={year}
+        onPick={setSelectedSlug}
+        onClose={closeStack}
+      />
 
       <FacilityDetail facility={selected} all={facilities} onClose={() => setSelectedSlug(null)} />
     </MapRoot>

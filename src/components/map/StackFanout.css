@@ -1,0 +1,97 @@
+.stack-fanout__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--ink-max) 28%, transparent);
+  opacity: 0;
+  transition: opacity var(--t-med) var(--ease);
+}
+.stack-fanout__scrim[data-open="true"] { opacity: 1; }
+
+.stack-fanout {
+  position: absolute;
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  background-color: var(--glass-strong);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--glass-shadow);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: transform var(--t-slow) var(--ease), opacity var(--t-med) var(--ease);
+}
+.stack-fanout[data-open="true"] { opacity: 1; transform: scale(1); }
+
+.stack-fanout__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  height: 40px;
+  padding: 0 var(--s4);
+  border-bottom: 1px solid var(--stroke);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-dim);
+}
+.stack-fanout__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.stack-fanout__body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.stack-fanout__clock { position: relative; margin: 0 auto; }
+
+.stack-fanout__item {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s1);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-chip);
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease);
+}
+.stack-fanout__item:hover,
+.stack-fanout__item:focus-visible { background-color: var(--hover); outline: none; }
+.stack-fanout__item:focus-visible { box-shadow: 0 0 0 2px var(--ink-max); }
+
+.stack-fanout__item[data-status="operational"]        { --st: var(--status-operational); }
+.stack-fanout__item[data-status="under_construction"] { --st: var(--status-under-construction); }
+.stack-fanout__item[data-status="planning"]           { --st: var(--status-planning); }
+.stack-fanout__item[data-status="announced"]          { --st: var(--status-announced); }
+.stack-fanout__item[data-status="decommissioned"]     { --st: var(--status-decommissioned); }
+
+.stack-fanout__box {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-chip);
+  background: var(--st);
+  color: var(--raised);
+  border: 2px solid var(--raised);
+  box-shadow: var(--glass-shadow);
+}
+.stack-fanout__name {
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stack-fanout, .stack-fanout__scrim { transition: none; }
+}

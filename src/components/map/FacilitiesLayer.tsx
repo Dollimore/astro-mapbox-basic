@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type mapboxgl from 'mapbox-gl';
-import type { Facility } from '../../data/schema.js';
+import type { Marker } from '../../lib/campus.js';
 import type { Palette } from '../../lib/useStatusColours.js';
-import { markerImageId, markerImagesRegistered, registerMarkerImages } from '../../lib/markerImages.js';
-import { normaliseType } from '../kit/iconPaths.js';
+import { markerImageId, stackMarkerId, markerImagesRegistered, registerMarkerImages } from '../../lib/markerImages.js';
 import { visibleInYear } from '../../lib/timeline.js';
 
 export type FacilitiesLayerProps = {
   map: mapboxgl.Map | null;
-  facilities: Facility[];
+  markers: Marker[];
   palette: Palette | null;
   hoveredSlug: string | null;
   selectedSlug: string | null;
@@ -63,37 +62,44 @@ function ringFilter(slugs: Array<string | null>): mapboxgl.ExpressionSpecificati
 }
 
 export function FacilitiesLayer({
-  map, facilities, palette, hoveredSlug, selectedSlug, year, onSelect, onHover,
+  map, markers, palette, hoveredSlug, selectedSlug, year, onSelect, onHover,
 }: FacilitiesLayerProps) {
   const cbs = useRef({ onSelect, onHover });
   cbs.current = { onSelect, onHover };
   const ringSlugs = useRef<Array<string | null>>([]);
   ringSlugs.current = [hoveredSlug, selectedSlug];
 
-  // Only pinned rows are drawn. Tenants are nested records and never reach here.
+  // Only pinned rows are drawn, grouped into stacks by campus_group. Tenants never reach here.
   const geojson = useMemo(() => ({
     type: 'FeatureCollection' as const,
-    features: facilities
-      .filter((f) => f.pinned)
-      .map((f) => ({
-        type: 'Feature' as const,
-        geometry: { type: 'Point' as const, coordinates: [f.lng, f.lat] },
-        properties: {
-          slug: f.slug,
-          status: f.status,
-          icon: markerImageId(f.status, normaliseType(f.facility_type)),
-        },
-      })),
-  }), [facilities]);
+    features: markers.map((f) => ({
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: [f.lng, f.lat] },
+      properties: {
+        slug: f.slug,
+        status: f.status,
+        icon: f.kind === 'stack'
+          ? stackMarkerId(f.status, f.members.length)
+          : markerImageId(f.status, f.facility_type),
+      },
+    })),
+  }), [markers]);
+  const stackSpecs = useMemo(() => {
+    const seen = new Map<string, { status: Marker['status']; count: number }>();
+    for (const m of markers) {
+      if (m.kind === 'stack') seen.set(`${m.status}-${m.members.length}`, { status: m.status, count: m.members.length });
+    }
+    return [...seen.values()];
+  }, [markers]);
   const hash = useMemo(() => hashString(JSON.stringify(geojson)), [geojson]);
 
   // Per-facility opacity, tweened by rAF. Starts at the target for the initial
   // year so nothing fades in on load.
   const pinnedBySlug = useMemo(() => {
-    const m = new Map<string, Facility>();
-    for (const f of facilities) if (f.pinned) m.set(f.slug, f);
+    const m = new Map<string, Marker>();
+    for (const f of markers) m.set(f.slug, f);
     return m;
-  }, [facilities]);
+  }, [markers]);
   const opacity = useRef(new Map<string, number>());
   const fades = useRef(new Map<string, Fade>());
   const raf = useRef(0);
@@ -118,7 +124,7 @@ export function FacilitiesLayer({
     let disposed = false;
     let appliedHash: string | null = null;
     let appliedColours = '';
-    const colourKey = JSON.stringify(palette.status);
+    const colourKey = JSON.stringify([palette.status, stackSpecs]);
 
     // Idempotent and cheap: styledata also fires on paint changes.
     const ensure = () => {
@@ -126,7 +132,7 @@ export function FacilitiesLayer({
       if (!map.isStyleLoaded()) return;
 
       if (!markerImagesRegistered(map) || appliedColours !== colourKey) {
-        registerMarkerImages(map, palette.status);
+        registerMarkerImages(map, palette.status, stackSpecs);
         appliedColours = colourKey;
       }
 
@@ -208,7 +214,7 @@ export function FacilitiesLayer({
       map.off('mousemove', PINS, onMove);
       map.off('mouseleave', PINS, onLeave);
     };
-  }, [map, geojson, hash, palette]);
+  }, [map, geojson, hash, palette, stackSpecs]);
 
   // Hover and selection ring: a filter on a plain layer, no feature-state.
   useEffect(() => {
@@ -220,7 +226,7 @@ export function FacilitiesLayer({
   useEffect(() => {
     const now = performance.now();
     const instant = reducedMotion();
-    const changing: Facility[] = [];
+    const changing: Marker[] = [];
     for (const [slug, f] of pinnedBySlug) {
       const to = visibleInYear(f, year) ? 1 : 0;
       const target = fades.current.get(slug)?.to ?? opacity.current.get(slug) ?? to;
