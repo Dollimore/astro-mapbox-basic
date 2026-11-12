@@ -1,0 +1,18 @@
+{
+  "singapore": {
+    "live_mw": 258,
+    "under_construction_mw": 20,
+    "planned_mw": 220,
+    "pipeline_mw": 240,
+    "total_potential_mw": 498,
+    "facilities_in_rollup": 10
+  },
+  "johor": {
+    "live_mw": 89.8,
+    "under_construction_mw": 7.2,
+    "planned_mw": 860,
+    "pipeline_mw": 867.2,
+    "total_potential_mw": 957,
+    "facilities_in_rollup": 10
+  }
+}

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "data": "tsx data-pipeline/build-data.ts",
     "build": "astro build",
     "preview": "astro preview",
     "typecheck": "tsc --noEmit",
