@@ -72,7 +72,8 @@ export function StackFanout({ map, marker, year, onPick, onClose }: StackFanoutP
   const vh = window.innerHeight;
   const maxH = Math.min(vh - MARGIN * 2, 460);
   const h = Math.min(cardH, maxH);
-  const left = Math.min(Math.max(anchor.x - CARD_W / 2, MARGIN), vw - CARD_W - MARGIN);
+  const cardW = Math.min(CARD_W, vw - MARGIN * 2);
+  const left = Math.min(Math.max(anchor.x - cardW / 2, MARGIN), vw - cardW - MARGIN);
   const top = Math.min(Math.max(anchor.y - h / 2, MARGIN), vh - h - MARGIN);
 
   return (
@@ -81,7 +82,7 @@ export function StackFanout({ map, marker, year, onPick, onClose }: StackFanoutP
       <div
         ref={card}
         className="glass fanout__card"
-        style={{ left, top, width: CARD_W, maxHeight: maxH, transformOrigin: `${anchor.x - left}px ${anchor.y - top}px` }}
+        style={{ left, top, width: cardW, maxHeight: maxH, transformOrigin: `${anchor.x - left}px ${anchor.y - top}px` }}
       >
         <header className="fanout__head">
           <span>Campus</span>

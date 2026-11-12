@@ -1,94 +1,41 @@
-# astro-mapbox-basic
+# Data centres in Singapore and Johor
 
-A forkable Astro + Mapbox boilerplate. Clone it, `npm install`, `npm run dev`, and
-you have a live, themed map on screen — **measured at 33 seconds from a fresh clone
-on a cold npm cache** (29s install, 4s build and serve).
+A full-bleed Mapbox map built with Astro and React. When Singapore stopped approving new data centres in 2019, where did the demand go? Across the border to Johor, 20 to 40 km away. A map shows that, a chart would not.
 
-"Basic" is the promise, not a description of the engineering. The hard decisions
-are already made.
+**Live demo:** TODO: add the deployed URL for this map.
 
-**Live demo:** https://astro-mapbox-basic.cold-resonance-79f9.workers.dev
+## What it shows
 
----
+- One pin per facility, coloured by status (operational, under construction, planning, announced, decommissioned) and marked by facility type. Sites with several buildings collapse to one campus marker with a count; click it and the buildings fan out.
+- A year scrubber from 1995 to 2026. Facilities fade in as they were announced, with 2019 marked.
+- A dock with both markets side by side: live and pipeline megawatts, never summed. The figures move with the year and are checked against the published roll-ups.
+- A detail panel per facility: capacity and its basis, provenance, location, timeline, tenants and benchmarks against the other facilities.
+- Light and dark themes, and a phone layout.
 
 ## Quickstart
 
 ```bash
-git clone https://github.com/Dollimore/astro-mapbox-basic my-map
+git clone <this repo> my-map
 cd my-map
 npm install
 cp .env.example .env      # then add your Mapbox pk. token
 npm run dev               # http://localhost:4321
 ```
 
-Your token needs `http://localhost:4321` in its allowed URLs — **with the port**.
-Mapbox URL restrictions default to ports 80 and 443 only, so `http://localhost`
-alone will 403 every tile request and look exactly like a broken map.
+Your token needs `http://localhost:4321` in its allowed URLs, with the port. Mapbox URL restrictions default to ports 80 and 443 only, so `http://localhost` alone will refuse every tile request and look like a broken map. gitleaks must be installed (`brew install gitleaks`) for the commit hook and `npm run ci`.
 
-## The repo family
+## The data layer
 
-One repo per combination. The repo *is* the template, so GitHub's "Use this
-template" works natively and a clone has no nesting to explain.
+`data-source/sample-dataset.json` is a sample of real facilities (read-only). `npm run data` reshapes it into `src/data/facilities.json` and `src/data/markets.json`. `src/data/schema.ts` (zod 4) is the contract and `src/data/manifest.ts` lists every file `npm run check:data` validates. Headline totals come from the markets file; facility megawatts are never summed naively, and the dock falls back to the published totals on screen if the derived figures drift.
 
-| Repo | For |
-|---|---|
-| **`astro-mapbox-basic`** | A page — marketing site, SEO market page, story map |
-| `vite-mapbox-basic` | An app — internal tool, dashboard, full-screen interactive *(later)* |
-| `astro-maplibre-basic` | No-token tiles *(later)* |
+## Checks
 
-## What you get
-
-**Ten kit components** over a full-bleed Mapbox Outdoors map, in a fixed layout
-grammar: `HeadlineBlock`, `CounterStrip`, `ControlStack`, `TimePanel`,
-`LegendCanvas`, `HintToast`, `StoryPin`, `StoryCard`, `Chip`, `StampMark`. See
-[docs/COMPONENTS.md](docs/COMPONENTS.md).
-
-**A three-file theme.** Every visual value in the project lives in `src/theme/`.
-Re-theming is replacing three files, with zero component changes. See
-[docs/THEME.md](docs/THEME.md).
-
-**A frozen data contract.** `src/data/schema.ts` (zod 4) is the seam that lets data
-work and shell work proceed in parallel. See [DATA.md](DATA.md).
-
-**A seven-phase build system** for running the work with AI agents. See
-[docs/PHASES.md](docs/PHASES.md) and [CLAUDE.md](CLAUDE.md).
-
-## The gate
-
-`npm run ci` — seven checks, no accounts, no tokens, no network beyond npm.
-
-| Check | What it refuses to let through |
-|---|---|
-| `typecheck` | `tsc --noEmit` |
-| `check:toolchain` | git too old for lefthook, missing gitleaks, uninstalled hooks |
-| `check:tokens` | colour literals outside `src/theme/`, CSS-framework leaks in `kit/` |
-| `check:data` | records that fail the frozen schema |
-| `check:env` | env reads missing from `.env.example`, values in `.env.example`, tracked `.env` |
-| `check:secrets` | gitleaks across the working tree |
-| `check:dist` | secret tokens inlined into the shipped bundle |
-
-`predeploy` runs `ci`, so `npm run deploy` physically cannot ship a red build.
-GitHub Actions runs the identical command — one gate, one source of truth.
-
-**`npm run test:sabotage`** runs four attacks in a throwaway git worktree and
-asserts each is caught. A checklist is vigilance; a failing test is machinery. See
-[docs/SECRETS.md](docs/SECRETS.md).
-
-**`npm run test:visual`** builds and drives the result with Playwright — a smoke test (map loads, no console errors, sample data parses)
-on desktop and mobile.
+`npm run ci` runs typecheck, toolchain, tokens, data, env, secrets and dist checks. `npm run test:visual` builds and runs the Playwright tests on desktop and phone viewports.
 
 ## Stack
 
-Astro 7 · React 19 islands · mapbox-gl 3 (no wrapper) · zod 4 · plain CSS custom
-properties (no framework) · lefthook + gitleaks · Playwright · Cloudflare Workers
-static assets via wrangler. Node pinned to 24.19.0 in `.nvmrc`.
-
-## Attribution
-
-Mapbox requires visible attribution on every map. `MapRoot` enables Mapbox's
-`attributionControl` by default — leave it on, and check Mapbox's current terms
-before changing anything about it.
+Astro 7, React 19 islands, mapbox-gl 3 (no wrapper), zod 4, plain CSS custom properties, lefthook and gitleaks, Playwright, Cloudflare Workers static assets via wrangler.
 
 ## Licence
 
-MIT.
+MIT. Data licence: TODO.

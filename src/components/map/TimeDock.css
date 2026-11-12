@@ -39,3 +39,14 @@
 
 /* Keep the bottom clear: the legend rides above the dock. */
 .kit-legend { bottom: calc(var(--dock-height, 0px) + var(--s8)); }
+
+/* ---------- phone: 700px and under ---------- */
+@media (max-width: 700px) {
+  .time-dock { left: var(--s2); right: var(--s2); bottom: var(--s2); width: auto; transform: none; border-radius: var(--radius-panel); }
+  /* Attribution rides above the dock; it is never hidden. */
+  .mapboxgl-ctrl-bottom-right, .mapboxgl-ctrl-bottom-left { bottom: calc(var(--dock-height, 0px) + var(--s2)) !important; }
+  /* Headline leaves room for the control column; nothing overlaps. */
+  .kit-headline { right: calc(var(--s4) + var(--s8) + var(--s2)); max-width: none; }
+  /* The legend opens above the dock, left of the controls. */
+  .kit-legend { left: var(--s2); right: calc(var(--s4) + var(--s8) + var(--s2)); bottom: calc(var(--dock-height, 0px) + var(--s8)); min-width: 0; }
+}

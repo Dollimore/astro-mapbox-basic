@@ -12,12 +12,15 @@ import { FacilityDetail } from './FacilityDetail.js';
 import { TimeDock, type MarketBlock } from './TimeDock.js';
 import { checkAgainstRollups, liveMw, pipelineMw } from '../../lib/capacity.js';
 import { visibleInYear, YEAR_MAX, YEAR_MIN } from '../../lib/timeline.js';
+import { isNarrowNow, useNarrow } from '../../lib/useNarrow.js';
 import { loadFacilities, loadMarkets } from '../../lib/loadData.js';
 import { usePalette, usePalettes } from '../../lib/useStatusColours.js';
 import { glyphDataUri } from '../../lib/markerImages.js';
 import { getMode, setMode } from '../../theme/map-style.js';
 
 const CENTRE: [number, number] = [103.78, 1.42];
+const ZOOM_NARROW = 9.15;
+const ZOOM_WIDE = 10.15;
 
 export function FacilityMap() {
   const facilities = useMemo(() => loadFacilities(), []);
@@ -49,11 +52,29 @@ export function FacilityMap() {
   };
   const palette = usePalette();
   const palettes = usePalettes();
+  const narrow = useNarrow();
+  const [legendOpen, setLegendOpen] = useState(false);
+  // Read during render only for the initial zoom.
+  const initialZoom = useMemo(() => (isNarrowNow() ? ZOOM_NARROW : ZOOM_WIDE), []);
 
   const handleReady = useCallback((m: MapPair) => {
     setMaps(m);
+    if (new URLSearchParams(location.search).has('e2e')) (window as unknown as { __map?: unknown }).__map = m.light;
     setDark(getMode() === 'dark');
   }, []);
+  // Pad both cameras so the pins sit clear above the dock on a phone.
+  useEffect(() => {
+    if (!maps) return;
+    const apply = () => {
+      const dock = parseFloat(document.documentElement.style.getPropertyValue('--dock-height')) || 0;
+      const padding = narrow ? { top: 190, bottom: dock + 24, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 };
+      for (const m of [maps.light, maps.dark]) if (m.getStyle()) m.setPadding(padding);
+    };
+    apply();
+    const t = setTimeout(apply, 300);
+    return () => clearTimeout(t);
+  }, [maps, narrow]);
+
   const handleTeardown = useCallback(() => setMaps(null), []);
 
   const toggleMode = useCallback(() => {
@@ -85,7 +106,7 @@ export function FacilityMap() {
   return (
     <MapRoot
       center={CENTRE}
-      zoom={10.15}
+      zoom={initialZoom}
       onReady={handleReady}
       onTeardown={handleTeardown}
     >
@@ -97,6 +118,7 @@ export function FacilityMap() {
         hoveredId={hoveredSlug}
         selectedId={selectedSlug}
         interactive
+        markerScale={narrow ? 0.8 : 1}
         onSelect={setSelectedSlug}
         onHover={setHoveredSlug}
       />
@@ -107,6 +129,7 @@ export function FacilityMap() {
         year={year}
         hoveredId={hoveredSlug}
         selectedId={selectedSlug}
+        markerScale={narrow ? 0.8 : 1}
       />
 
       <TimeDock
@@ -132,9 +155,14 @@ export function FacilityMap() {
         <ControlButton label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleMode}>
           {dark ? '☀' : '☾'}
         </ControlButton>
+        {narrow && (
+          <ControlButton label={legendOpen ? 'Hide legend' : 'Show legend'} onClick={() => setLegendOpen((o) => !o)}>
+            i
+          </ControlButton>
+        )}
       </ControlStack>
 
-      {palette && (
+      {palette && (!narrow || legendOpen) && (
         <LegendCanvas
           mode="swatches"
           title="Status and type"

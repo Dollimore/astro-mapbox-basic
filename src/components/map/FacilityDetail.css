@@ -13,3 +13,11 @@
 .fd__timeline li { display: flex; flex-direction: column; }
 .fd__timeline p { margin: 0; color: var(--ink-dim); font-size: var(--text-xs); }
 .fd__dim { color: var(--ink-dim); font-size: var(--text-xs); }
+
+/* ---------- phone: the panel is full screen ---------- */
+@media (max-width: 700px) {
+  .kit-detail[data-open] { top: 0; left: 0; right: 0; bottom: 0; width: 100%; max-width: none; max-height: none; border-radius: 0; }
+  .kit-detail[data-open="false"] { transform: translateY(100%); }
+  .kit-detail[data-open="true"] { transform: translateY(0); }
+  .kit-detail__close { width: var(--s8); height: var(--s8); }
+}

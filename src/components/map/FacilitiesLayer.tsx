@@ -15,6 +15,8 @@ export type FacilitiesLayerProps = {
   selectedId: string | null;
   /** Only the base map receives pointer events. */
   interactive?: boolean;
+  /** Viewport scale for marker size (phones draw them smaller). */
+  markerScale?: number;
   onSelect?: (id: string | null) => void;
   onHover?: (id: string | null) => void;
 };
@@ -42,12 +44,12 @@ function hash(s: string): string {
  * frame, and the values ride in the GeoJSON properties.
  */
 export function FacilitiesLayer({
-  map, markers, palette, year, hoveredId, selectedId, interactive = false, onSelect, onHover,
+  map, markers, palette, year, hoveredId, selectedId, interactive = false, markerScale = 1, onSelect, onHover,
 }: FacilitiesLayerProps) {
   const cb = useRef({ onSelect, onHover });
   cb.current = { onSelect, onHover };
-  const props = useRef({ year, hoveredId, selectedId });
-  props.current = { year, hoveredId, selectedId };
+  const props = useRef({ year, hoveredId, selectedId, markerScale });
+  props.current = { year, hoveredId, selectedId, markerScale };
 
   const state = useRef(new Map<string, State>());
   const fadeStart = useRef(new Map<string, number>()); // per-marker delay before its opacity moves
@@ -86,10 +88,11 @@ export function FacilitiesLayer({
             status: m.status,
             marker: m.count > 0 ? stackMarkerId(m.status, m.count) : markerId(m.status, m.icon),
             opacity: st.o,
-            size: 1 + HOVER_GROW * st.h + 0.04 * st.s,
+            size: (1 + HOVER_GROW * st.h + 0.04 * st.s) * props.current.markerScale,
             disc: st.h * (0.6 + 0.4 * breath),
             sel: st.s * st.o,
             sort: m.count > 0 ? 1 : 0,
+            scale: props.current.markerScale,
           },
         };
       }),
@@ -118,7 +121,7 @@ export function FacilitiesLayer({
           type: 'circle',
           source: SOURCE,
           paint: {
-            'circle-radius': 26,
+            'circle-radius': ['*', 26, ['get', 'scale']],
             'circle-color': palette.ring,
             'circle-opacity': ['*', 0.16, ['get', 'disc'], ['get', 'opacity']],
             'circle-stroke-width': 2,
@@ -265,10 +268,11 @@ export function FacilitiesLayer({
     kick.current?.();
   }, [year, markers, map, palette]);
 
-  // Hover and selection: wake the loop.
+  // Hover, selection and scale: wake the loop.
   useEffect(() => {
     kick.current?.();
-  }, [hoveredId, selectedId, map, palette]);
+    pushRef.current?.();
+  }, [hoveredId, selectedId, markerScale, map, palette]);
 
   return null;
 }
