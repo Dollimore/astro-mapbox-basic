@@ -95,3 +95,8 @@
 @media (prefers-reduced-motion: reduce) {
   .stack-fanout, .stack-fanout__scrim { transition: none; }
 }
+
+/* Narrow: the popover can never be wider than the screen (position is clamped in JS). */
+@media (max-width: 700px) {
+  .stack-fanout { max-width: calc(100vw - var(--s3) * 2); }
+}

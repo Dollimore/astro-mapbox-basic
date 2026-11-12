@@ -19,6 +19,8 @@ export type FacilitiesLayerProps = {
    * layer is display-only and renders the hovered key it is given.
    */
   interactive?: boolean;
+  /** Multiplies marker, disc and ring size. 1 on wide screens, smaller on phones. */
+  markerScale?: number;
 };
 
 const SOURCE = 'facilities';
@@ -96,7 +98,7 @@ function step(t: Tween, now: number): boolean {
 }
 
 export function FacilitiesLayer({
-  map, markers, palette, hoveredSlug, selectedSlug, year, onSelect, onHover, interactive = true,
+  map, markers, palette, hoveredSlug, selectedSlug, year, onSelect, onHover, interactive = true, markerScale = 1,
 }: FacilitiesLayerProps) {
   const cbs = useRef({ onSelect, onHover });
   cbs.current = { onSelect, onHover };
@@ -111,13 +113,13 @@ export function FacilitiesLayer({
         slug: f.slug,
         status: f.status,
         // Half the marker's footprint in CSS px: sizes the disc and ring.
-        half: f.kind === 'stack' ? 19 : 14,
+        half: (f.kind === 'stack' ? 19 : 14) * markerScale,
         icon: f.kind === 'stack'
           ? stackMarkerId(f.status, f.members.length)
           : markerImageId(f.status, f.facility_type),
       },
     })),
-  }), [markers]);
+  }), [markers, markerScale]);
   const stackSpecs = useMemo(() => {
     const seen = new Map<string, { status: Marker['status']; count: number }>();
     for (const m of markers) {
@@ -142,6 +144,8 @@ export function FacilitiesLayer({
   }
   const geojsonRef = useRef(geojson);
   geojsonRef.current = geojson;
+  const scaleRef = useRef(markerScale);
+  scaleRef.current = markerScale;
   const isShown = useRef((slug: string) => (opacity.current.get(slug) ?? 1) >= HIDDEN_BELOW);
   const motion = useRef(new Map<string, Motion>());
   const dataWithOpacity = useRef(() => {
@@ -159,7 +163,7 @@ export function FacilitiesLayer({
           properties: {
             ...f.properties,
             opacity: opacity.current.get(slug) ?? 1,
-            scale: 1 + HOVER_GROW * h,
+            scale: (1 + HOVER_GROW * h) * scaleRef.current,
             disc: h * breath,
             ring: m?.sel.value ?? 0,
           },

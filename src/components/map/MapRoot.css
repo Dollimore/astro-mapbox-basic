@@ -23,3 +23,30 @@
   background: var(--glass-strong);
   text-align: center;
 }
+
+/* ---------- narrow layout (700px and below) ---------------------------------
+   Kit components are never edited; their narrow behaviour is set here.
+   Top row: headline on the left, control buttons in their own column on the
+   right. Bottom: dock across the edge, attribution lifted clear above it,
+   legend button above that. */
+@media (max-width: 700px) {
+  .map-root {
+    --narrow-top: calc(var(--s2) + var(--safe-top, 0px));
+    --narrow-btn: calc(var(--s8) + var(--s3));
+  }
+  .map-root .kit-headline {
+    top: var(--narrow-top);
+    left: var(--s2);
+    right: calc(var(--s2) * 2 + var(--narrow-btn));
+    max-width: none;
+    padding: var(--s3);
+  }
+  .map-root .kit-controls { top: var(--narrow-top); right: var(--s2); }
+  .map-root .kit-controls__btn { width: var(--narrow-btn); height: var(--narrow-btn); }
+
+  /* Mapbox attribution and logo: lifted clear of the dock, never hidden. */
+  .map-root .mapboxgl-ctrl-bottom-right,
+  .map-root .mapboxgl-ctrl-bottom-left {
+    bottom: calc(var(--dock-height, 0px) + var(--s2) + var(--safe-bottom, 0px) + var(--s2));
+  }
+}

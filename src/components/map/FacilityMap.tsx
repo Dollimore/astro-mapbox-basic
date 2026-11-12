@@ -7,12 +7,14 @@ import { HeadlineBlock } from '../kit/HeadlineBlock.js';
 import { CounterStrip } from '../kit/CounterStrip.js';
 import { ControlStack, ControlButton } from '../kit/ControlStack.js';
 import { LegendCanvas, type LegendItem } from '../kit/LegendCanvas.js';
+import { LegendToggle } from './LegendToggle.js';
 import { FacilityDetail, STATUS_LABEL } from './FacilityDetail.js';
 import { ICON_PATHS, FACILITY_TYPES, FACILITY_TYPE_ICON } from '../kit/iconPaths.js';
 import { YEAR_MAX, visibleInYear } from '../../lib/timeline.js';
 import { loadFacilities, loadMarkets } from '../../lib/loadData.js';
 import { usePalette, usePalettes } from '../../lib/useStatusColours.js';
 import { getMode, setMode } from '../../theme/map-style.js';
+import { isNarrowNow, useNarrow } from '../../lib/useNarrow.js';
 import { buildMarkers, isStackId } from '../../lib/campus.js';
 import { titleCase } from '../../lib/format.js';
 import type { Status } from '../../data/schema.js';
@@ -20,6 +22,10 @@ import type { Status } from '../../data/schema.js';
 // Singapore (103.82, 1.35) and Johor Bahru (103.74, 1.49), midpoint.
 const CENTER: [number, number] = [103.78, 1.42];
 const ZOOM = 10.15;
+const ZOOM_NARROW = 9.15;
+const MARKER_SCALE_NARROW = 0.8;
+/** Breathing room between the camera's usable area and the chrome around it. */
+const CAMERA_GAP = 16;
 
 function glyphBackground(type: (typeof FACILITY_TYPES)[number]): string {
   const svg =
@@ -68,6 +74,11 @@ export function FacilityMap() {
   const shown = useMemo(() => pinned.filter((f) => visibleInYear(f, year)).length, [pinned, year]);
   const palette = usePalette();
   const palettes = usePalettes();
+  const narrow = useNarrow();
+  const markerScale = narrow ? MARKER_SCALE_NARROW : 1;
+  const [legendOpen, setLegendOpen] = useState(false);
+  // Read during render, once, for the map's initial camera. MapRoot ignores later changes.
+  const initialZoom = isNarrowNow() ? ZOOM_NARROW : ZOOM;
 
   const handleReady = useCallback((m: MapPair) => setMaps(m), []);
 
@@ -78,6 +89,46 @@ export function FacilityMap() {
     setMaps(null);
     setHoveredSlug(null);
   }, []);
+
+  // Narrow: pad the camera so the markets sit between the headline and the dock.
+  useEffect(() => {
+    if (!maps) return;
+    const pair = [maps.light, maps.dark];
+    const apply = () => {
+      let top = 0;
+      let bottom = 0;
+      if (narrow) {
+        const head = document.querySelector('[data-testid="headline-block"]')?.getBoundingClientRect();
+        const dock = document.querySelector('[data-testid="time-dock"]')?.getBoundingClientRect();
+        if (head) top = Math.ceil(head.bottom + CAMERA_GAP);
+        if (dock) bottom = Math.ceil(window.innerHeight - dock.top + CAMERA_GAP);
+        // Never pad away the whole map.
+        const max = Math.floor(window.innerHeight * 0.4);
+        top = Math.min(top, max);
+        bottom = Math.min(bottom, max);
+      }
+      for (const m of pair) {
+        try { m.setPadding({ top, bottom, left: 0, right: 0 }); } catch { /* map removed */ }
+      }
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    for (const id of ['headline-block', 'time-dock']) {
+      const el = document.querySelector(`[data-testid="${id}"]`);
+      if (el) ro.observe(el);
+    }
+    window.addEventListener('resize', apply);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', apply);
+    };
+  }, [maps, narrow]);
+
+  // Test hook: ?e2e exposes the base map so a spec can project coordinates to pixels.
+  useEffect(() => {
+    if (!maps || !new URLSearchParams(window.location.search).has('e2e')) return;
+    (window as unknown as { __map?: unknown }).__map = maps.light;
+  }, [maps]);
 
   const toggleMode = useCallback(() => {
     const next = getMode() === 'dark' ? 'light' : 'dark';
@@ -123,7 +174,7 @@ export function FacilityMap() {
   return (
     <MapRoot
       center={CENTER}
-      zoom={ZOOM}
+      zoom={initialZoom}
       onReady={handleReady}
       onTeardown={handleTeardown}
       insetLeft={selected ? 'calc(var(--detail-width) + var(--s4))' : '0px'}
@@ -139,6 +190,7 @@ export function FacilityMap() {
         year={year}
         onSelect={setSelectedSlug}
         onHover={setHoveredSlug}
+        markerScale={markerScale}
       />
       <FacilitiesLayer
         map={maps?.dark ?? null}
@@ -150,6 +202,7 @@ export function FacilityMap() {
         onSelect={setSelectedSlug}
         onHover={setHoveredSlug}
         interactive={false}
+        markerScale={markerScale}
       />
 
       <HeadlineBlock title="Data centres" subline="Singapore and Johor" live>
@@ -172,7 +225,12 @@ export function FacilityMap() {
         </ControlButton>
       </ControlStack>
 
-      {palette && <LegendCanvas mode="swatches" title="Status and type" items={legendItems} />}
+      {palette && <LegendToggle open={legendOpen} onToggle={() => setLegendOpen((o) => !o)} />}
+      {palette && (
+        <div id="legend-slot" className="legend-slot" data-open={legendOpen}>
+          <LegendCanvas mode="swatches" title="Status and type" items={legendItems} />
+        </div>
+      )}
 
       <TimeDock year={year} onYearChange={setYear} shown={shown} total={pinned.length} facilities={facilities} markets={markets} />
 

@@ -33,13 +33,23 @@
 .time-dock__era-label { margin-top: var(--s1); font-size: var(--text-xs); color: var(--ink-dim); white-space: nowrap; }
 .time-dock__note { margin: 0; font-size: var(--text-xs); color: var(--ink-dim); }
 
-/* Keep the bottom of the screen clear: the legend sits above the dock. */
-.map-root .kit-legend {
-  bottom: calc(var(--s4) + var(--safe-bottom) + var(--dock-height, 0px) + var(--s3));
+/* Keep the bottom of the screen clear: the legend sits above the dock (wide only;
+   at narrow widths the legend is behind its button, see LegendToggle.css). */
+@media (min-width: 701px) {
+  .map-root .kit-legend {
+    bottom: calc(var(--s4) + var(--safe-bottom) + var(--dock-height, 0px) + var(--s3));
+  }
 }
-@media (max-width: 640px) {
-  .time-dock { left: var(--s2); right: var(--s2); bottom: calc(var(--s2) + var(--safe-bottom)); max-width: none; width: auto; }
-  .map-root .kit-legend { bottom: calc(var(--s2) + var(--safe-bottom) + var(--dock-height, 0px) + var(--s2)); }
+/* Narrow: the dock runs across the bottom edge. */
+@media (max-width: 700px) {
+  .time-dock {
+    left: var(--s2);
+    right: var(--s2);
+    bottom: calc(var(--s2) + var(--safe-bottom));
+    max-width: none;
+    width: auto;
+    margin-inline: 0;
+  }
 }
 
 .time-dock__markets { display: flex; gap: var(--s4); }

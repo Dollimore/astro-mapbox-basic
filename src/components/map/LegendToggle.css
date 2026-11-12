@@ -1,0 +1,33 @@
+.legend-toggle { display: none; }
+.legend-slot { display: contents; }
+
+@media (max-width: 700px) {
+  .map-root { --narrow-lift: calc(var(--dock-height, 0px) + var(--s2) + var(--safe-bottom, 0px) + var(--s2)); }
+  /* Own row above the lifted attribution, right-aligned, 44px tall. */
+  .map-root .legend-toggle {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    right: var(--s2);
+    bottom: calc(var(--narrow-lift) + var(--s8) + var(--s4));
+    height: calc(var(--s8) + var(--s3));
+    padding: 0 var(--s4);
+    font-size: var(--text-sm);
+    color: var(--ink);
+    cursor: pointer;
+    z-index: 3;
+  }
+  .map-root .legend-toggle:focus-visible { outline: 1px solid var(--ink-dim); outline-offset: 2px; }
+  .map-root .legend-slot { display: none; }
+  .map-root .legend-slot[data-open="true"] { display: contents; }
+  /* Opens upward from the button. */
+  .map-root .kit-legend {
+    left: var(--s2);
+    right: var(--s2);
+    bottom: calc(var(--narrow-lift) + var(--s8) + var(--s4) + var(--s8) + var(--s3) + var(--s2));
+    max-height: 40vh;
+    overflow-y: auto;
+    z-index: 3;
+  }
+}

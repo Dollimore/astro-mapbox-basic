@@ -1,12 +1,33 @@
 /* Clear of the time dock: the panel floats from the top edge down to just above it. */
-.map-root .kit-detail {
-  bottom: calc(var(--s4) + var(--safe-bottom, 0px) + var(--dock-height, 0px) + var(--s3));
-}
-@media (max-width: 640px) {
+@media (min-width: 701px) {
   .map-root .kit-detail {
-    bottom: calc(var(--s2) + var(--safe-bottom, 0px) + var(--dock-height, 0px) + var(--s2));
+    bottom: calc(var(--s4) + var(--safe-bottom, 0px) + var(--dock-height, 0px) + var(--s3));
   }
-  /* The panel is a bottom sheet here, so the headline stays put. */
+}
+@media (max-width: 700px) {
+  /* Full screen over everything, dock included. */
+  .map-root .kit-detail {
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    z-index: 40;
+    transform: translateY(100%);
+  }
+  .map-root .kit-detail[data-open="true"] { transform: translateY(0); }
+  .map-root .kit-detail__head { padding-top: calc(var(--s4) + var(--safe-top, 0px)); }
+  .map-root .kit-detail__body { padding-bottom: calc(var(--s4) + var(--safe-bottom, 0px)); }
+  .map-root .kit-detail__close {
+    width: calc(var(--s8) + var(--s3));
+    height: calc(var(--s8) + var(--s3));
+    font-size: var(--text-xl);
+  }
+  /* Panel is not a side panel here, so the headline stays put. */
   .map-root__chrome { --chrome-inset-left: 0px !important; }
 }
 

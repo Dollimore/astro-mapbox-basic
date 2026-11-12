@@ -12,6 +12,8 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     // Pixel 7 is Chromium-based, so a forker downloads one browser, not two.
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    // The phone layout at exactly 390 x 844 (Chromium, touch). Narrow-only specs run here.
+    { name: 'phone-390', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
   ],
   // No `webServer`: Astro 7 daemonizes dev/preview, which Playwright reads as
   // "process exited early". global-setup drives Astro's own lifecycle instead.
