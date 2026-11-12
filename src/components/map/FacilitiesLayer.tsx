@@ -13,7 +13,7 @@ export type FacilitiesLayerProps = {
   hoveredSlug: string | null;
   selectedSlug: string | null;
   year: number;
-  onSelect: (slug: string) => void;
+  onSelect: (slug: string | null) => void;
   onHover: (slug: string | null) => void;
 };
 
@@ -146,10 +146,14 @@ export function FacilitiesLayer({
           source: SOURCE,
           filter: ringFilter(ringSlugs.current),
           paint: {
+            // Soft ring: a faint fill, a blurred edge, a translucent stroke.
             'circle-radius': 20,
-            'circle-color': 'transparent',
+            'circle-color': palette.halo.colour,
+            'circle-opacity': 0.15,
+            'circle-blur': 0.4,
             'circle-stroke-width': 3,
             'circle-stroke-color': palette.halo.colour,
+            'circle-stroke-opacity': 0.55,
           },
         });
       }
@@ -173,8 +177,9 @@ export function FacilitiesLayer({
 
     const onClick = (e: mapboxgl.MapMouseEvent) => {
       if (disposed || !alive(map)) return;
-      const slug = slugOf(e, isShown.current);
-      if (slug) cbs.current.onSelect(slug);
+      // Map-level click: a pin selects, the background deselects.
+      const features = map.getLayer(PINS) ? map.queryRenderedFeatures(e.point, { layers: [PINS] }) : [];
+      cbs.current.onSelect(slugOf({ features } as unknown as mapboxgl.MapMouseEvent, isShown.current));
     };
     const onMove = (e: mapboxgl.MapMouseEvent) => {
       if (disposed || !alive(map)) return;
@@ -191,7 +196,7 @@ export function FacilitiesLayer({
     ensure();
     map.on('style.load', ensure);
     map.on('styledata', ensure);
-    map.on('click', PINS, onClick);
+    map.on('click', onClick);
     map.on('mousemove', PINS, onMove);
     map.on('mouseleave', PINS, onLeave);
 
@@ -199,7 +204,7 @@ export function FacilitiesLayer({
       disposed = true;
       map.off('style.load', ensure);
       map.off('styledata', ensure);
-      map.off('click', PINS, onClick);
+      map.off('click', onClick);
       map.off('mousemove', PINS, onMove);
       map.off('mouseleave', PINS, onLeave);
     };

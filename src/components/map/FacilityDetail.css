@@ -1,0 +1,65 @@
+/* Clear of the time dock: the panel floats from the top edge down to just above it. */
+.map-root .kit-detail {
+  bottom: calc(var(--s4) + var(--safe-bottom, 0px) + var(--dock-height, 0px) + var(--s3));
+}
+@media (max-width: 640px) {
+  .map-root .kit-detail {
+    bottom: calc(var(--s2) + var(--safe-bottom, 0px) + var(--dock-height, 0px) + var(--s2));
+  }
+  /* The panel is a bottom sheet here, so the headline stays put. */
+  .map-root__chrome { --chrome-inset-left: 0px !important; }
+}
+
+.facility-detail__chip { align-self: flex-start; }
+.facility-detail__chip[data-status="operational"]        { --st: var(--status-operational); }
+.facility-detail__chip[data-status="under_construction"] { --st: var(--status-under-construction); }
+.facility-detail__chip[data-status="planning"]           { --st: var(--status-planning); }
+.facility-detail__chip[data-status="announced"]          { --st: var(--status-announced); }
+.facility-detail__chip[data-status="decommissioned"]     { --st: var(--status-decommissioned); }
+.facility-detail__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--radius-stamp);
+  border: 1px solid var(--st);
+  color: var(--st);
+}
+.facility-detail__chip::before {
+  content: "";
+  width: var(--s2);
+  height: var(--s2);
+  border-radius: 50%;
+  background-color: var(--st);
+}
+
+.facility-detail__section { display: flex; flex-direction: column; gap: var(--s3); }
+.facility-detail__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.facility-detail__rows { display: flex; flex-direction: column; gap: var(--s2); margin: 0; }
+.facility-detail__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.facility-detail__row dt { font-size: var(--text-sm); color: var(--subtle); }
+.facility-detail__row dd { margin: 0; font-size: var(--text-sm); color: var(--primary); text-align: right; }
+.facility-detail__note { margin: 0; font-size: var(--text-sm); color: var(--primary); }
+.facility-detail__note--muted { color: var(--subtle); }
+.facility-detail__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
+.facility-detail__event-date { font-size: var(--text-xs); color: var(--subtle); }
+.facility-detail__event-title { font-size: var(--text-sm); font-weight: 500; color: var(--strong); }
+.facility-detail__event-summary { margin: var(--s1) 0 0; font-size: var(--text-sm); color: var(--primary); }

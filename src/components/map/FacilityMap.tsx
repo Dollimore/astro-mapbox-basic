@@ -7,30 +7,14 @@ import { HeadlineBlock } from '../kit/HeadlineBlock.js';
 import { CounterStrip } from '../kit/CounterStrip.js';
 import { ControlStack, ControlButton } from '../kit/ControlStack.js';
 import { LegendCanvas, type LegendItem } from '../kit/LegendCanvas.js';
-import { DetailSidebar, type DetailTone } from '../kit/DetailSidebar.js';
+import { FacilityDetail, STATUS_LABEL } from './FacilityDetail.js';
 import { ICON_PATHS, FACILITY_TYPES, FACILITY_TYPE_ICON } from '../kit/iconPaths.js';
 import { YEAR_MAX, visibleInYear } from '../../lib/timeline.js';
 import { loadFacilities, loadMarkets } from '../../lib/loadData.js';
 import { usePalette } from '../../lib/useStatusColours.js';
 import { getMode, setMode } from '../../theme/map-style.js';
-import { titleCase, formatCoords } from '../../lib/format.js';
+import { titleCase } from '../../lib/format.js';
 import type { Status } from '../../data/schema.js';
-
-const TONE: Record<Status, DetailTone> = {
-  operational: 'success',
-  under_construction: 'alert',
-  planning: 'info',
-  announced: 'info',
-  decommissioned: 'danger',
-};
-
-const STATUS_LABEL: Record<Status, string> = {
-  operational: 'Operational',
-  under_construction: 'Under construction',
-  planning: 'Planning',
-  announced: 'Announced',
-  decommissioned: 'Decommissioned',
-};
 
 // Singapore (103.82, 1.35) and Johor Bahru (103.74, 1.49), midpoint.
 const CENTER: [number, number] = [103.78, 1.42];
@@ -105,7 +89,7 @@ export function FacilityMap() {
       zoom={ZOOM}
       onReady={handleReady}
       onTeardown={handleTeardown}
-      insetRight={selected ? 'calc(var(--detail-width) + var(--s4))' : '0px'}
+      insetLeft={selected ? 'calc(var(--detail-width) + var(--s4))' : '0px'}
     >
       <FacilitiesLayer
         map={map}
@@ -142,22 +126,7 @@ export function FacilityMap() {
 
       <TimeDock year={year} onYearChange={setYear} shown={shown} total={pinned.length} facilities={facilities} markets={markets} />
 
-      <DetailSidebar
-        open={selected !== null}
-        eyebrow={selected?.operator}
-        title={selected?.name ?? ''}
-        badge={selected ? { label: STATUS_LABEL[selected.status], tone: TONE[selected.status] } : undefined}
-        meta={
-          selected
-            ? [
-                { label: 'Status', value: STATUS_LABEL[selected.status] },
-                { label: 'Type', value: titleCase(selected.facility_type ?? 'unknown') },
-                { label: 'Coordinates', value: formatCoords(selected.lat, selected.lng) },
-              ]
-            : []
-        }
-        onClose={() => setSelectedSlug(null)}
-      />
+      <FacilityDetail facility={selected} all={facilities} onClose={() => setSelectedSlug(null)} />
     </MapRoot>
   );
 }
