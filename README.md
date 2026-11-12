@@ -74,8 +74,8 @@ GitHub Actions runs the identical command — one gate, one source of truth.
 asserts each is caught. A checklist is vigilance; a failing test is machinery. See
 [docs/SECRETS.md](docs/SECRETS.md).
 
-**`npm run test:visual`** builds and drives the result with Playwright — 20
-assertions across desktop and mobile.
+**`npm run test:visual`** builds and drives the result with Playwright — a smoke test (map loads, no console errors, sample data parses)
+on desktop and mobile.
 
 ## Stack
 
