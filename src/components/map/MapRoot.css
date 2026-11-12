@@ -1,5 +1,13 @@
 .map-root { position: fixed; inset: 0; }
+.map-root__stack { position: absolute; inset: 0; background: var(--canvas); }
 .map-root__canvas { position: absolute; inset: 0; }
+/* The theme veil: the dark map fades over the light one. Map area only. */
+.map-root__canvas--dark {
+  opacity: 0;
+  pointer-events: none;
+}
+.map-root__canvas--dark[data-armed="true"] { transition: opacity var(--theme-ms) var(--ease); }
+.map-root__canvas--dark[data-visible="true"] { opacity: 1; }
 .map-root__chrome { position: absolute; inset: 0; pointer-events: none; }
 .map-root__chrome > * { pointer-events: auto; }
 

@@ -14,10 +14,16 @@ export type FacilitiesLayerProps = {
   year: number;
   onSelect: (slug: string | null) => void;
   onHover: (slug: string | null) => void;
+  /**
+   * Only the base map receives pointer events, so only it listens. Every other
+   * layer is display-only and renders the hovered key it is given.
+   */
+  interactive?: boolean;
 };
 
 const SOURCE = 'facilities';
 const PINS = 'facilities-pins';
+const DISC = 'facilities-disc';
 const RING = 'facilities-ring';
 
 // Fade timing. Mapbox does not transition data-driven paint values, so we tween
@@ -56,18 +62,44 @@ function hashString(s: string): string {
   return `${s.length}:${h}`;
 }
 
-function ringFilter(slugs: Array<string | null>): mapboxgl.ExpressionSpecification {
-  const live = slugs.filter((s): s is string => !!s);
-  return ['in', ['get', 'slug'], ['literal', live]];
+// Marker motion. icon-size and icon-image are layout properties: Mapbox will not
+// transition them and they cannot read feature-state. So each marker carries its
+// own clock and we push the eased numbers through setData, frame by frame.
+const HOVER_IN_MS = 180;
+const HOVER_OUT_MS = 260;
+const RING_IN_MS = 220;
+const RING_OUT_MS = 200;
+const BREATH_MS = 1800;
+const HOVER_GROW = 0.12;
+
+type Tween = { from: number; to: number; start: number; dur: number; value: number };
+type Motion = { hover: Tween; sel: Tween; hoverClock: number };
+
+const idle = (): Tween => ({ from: 0, to: 0, start: 0, dur: 0, value: 0 });
+
+function retarget(t: Tween, to: number, now: number, dur: number): boolean {
+  if (t.to === to) return false;
+  t.from = t.value;
+  t.to = to;
+  t.start = now;
+  t.dur = dur;
+  return true;
+}
+
+/** Advance one tween; true while it is still moving. */
+function step(t: Tween, now: number): boolean {
+  if (t.value === t.to) return false;
+  const p = t.dur <= 0 ? 1 : Math.min(1, Math.max(0, (now - t.start) / t.dur));
+  t.value = t.from + (t.to - t.from) * (1 - Math.pow(1 - p, 3));
+  if (p >= 1) t.value = t.to;
+  return p < 1;
 }
 
 export function FacilitiesLayer({
-  map, markers, palette, hoveredSlug, selectedSlug, year, onSelect, onHover,
+  map, markers, palette, hoveredSlug, selectedSlug, year, onSelect, onHover, interactive = true,
 }: FacilitiesLayerProps) {
   const cbs = useRef({ onSelect, onHover });
   cbs.current = { onSelect, onHover };
-  const ringSlugs = useRef<Array<string | null>>([]);
-  ringSlugs.current = [hoveredSlug, selectedSlug];
 
   // Only pinned rows are drawn, grouped into stacks by campus_group. Tenants never reach here.
   const geojson = useMemo(() => ({
@@ -78,6 +110,8 @@ export function FacilitiesLayer({
       properties: {
         slug: f.slug,
         status: f.status,
+        // Half the marker's footprint in CSS px: sizes the disc and ring.
+        half: f.kind === 'stack' ? 19 : 14,
         icon: f.kind === 'stack'
           ? stackMarkerId(f.status, f.members.length)
           : markerImageId(f.status, f.facility_type),
@@ -109,13 +143,30 @@ export function FacilitiesLayer({
   const geojsonRef = useRef(geojson);
   geojsonRef.current = geojson;
   const isShown = useRef((slug: string) => (opacity.current.get(slug) ?? 1) >= HIDDEN_BELOW);
-  const dataWithOpacity = useRef(() => ({
-    ...geojsonRef.current,
-    features: geojsonRef.current.features.map((f) => ({
-      ...f,
-      properties: { ...f.properties, opacity: opacity.current.get(f.properties.slug) ?? 1 },
-    })),
-  }));
+  const motion = useRef(new Map<string, Motion>());
+  const dataWithOpacity = useRef(() => {
+    const now = performance.now();
+    const calm = reducedMotion();
+    return {
+      ...geojsonRef.current,
+      features: geojsonRef.current.features.map((f) => {
+        const slug = f.properties.slug;
+        const m = motion.current.get(slug);
+        const h = m?.hover.value ?? 0;
+        const breath = m && !calm ? 0.85 + 0.15 * Math.sin(((now - m.hoverClock) / BREATH_MS) * Math.PI * 2) : 1;
+        return {
+          ...f,
+          properties: {
+            ...f.properties,
+            opacity: opacity.current.get(slug) ?? 1,
+            scale: 1 + HOVER_GROW * h,
+            disc: h * breath,
+            ring: m?.sel.value ?? 0,
+          },
+        };
+      }),
+    };
+  });
   const mapRef = useRef(map);
   mapRef.current = map;
 
@@ -145,21 +196,36 @@ export function FacilitiesLayer({
         appliedHash = hash;
       }
 
+      const opacityOf: mapboxgl.ExpressionSpecification = ['coalesce', ['get', 'opacity'], 1];
+      // Hover: a soft disc behind the marker that breathes. Neutral colour.
+      if (!map.getLayer(DISC)) {
+        map.addLayer({
+          id: DISC,
+          type: 'circle',
+          source: SOURCE,
+          paint: {
+            'circle-radius': ['+', ['get', 'half'], ['*', 9, ['coalesce', ['get', 'disc'], 0]]],
+            'circle-color': palette.accent,
+            'circle-opacity': ['*', 0.22, ['coalesce', ['get', 'disc'], 0], opacityOf],
+            'circle-blur': 0.7,
+            'circle-pitch-alignment': 'viewport',
+          },
+        });
+      }
+      // Selection: a ring that eases in around the marker.
       if (!map.getLayer(RING)) {
         map.addLayer({
           id: RING,
           type: 'circle',
           source: SOURCE,
-          filter: ringFilter(ringSlugs.current),
           paint: {
-            // Soft ring: a faint fill, a blurred edge, a translucent stroke.
-            'circle-radius': 20,
-            'circle-color': palette.halo.colour,
-            'circle-opacity': 0.15,
-            'circle-blur': 0.4,
-            'circle-stroke-width': 3,
-            'circle-stroke-color': palette.halo.colour,
-            'circle-stroke-opacity': 0.55,
+            'circle-radius': ['+', ['get', 'half'], 4, ['*', 5, ['-', 1, ['coalesce', ['get', 'ring'], 0]]]],
+            'circle-color': palette.accent,
+            'circle-opacity': 0,
+            'circle-stroke-width': 2,
+            'circle-stroke-color': palette.accent,
+            'circle-stroke-opacity': ['*', 0.9, ['coalesce', ['get', 'ring'], 0], opacityOf],
+            'circle-pitch-alignment': 'viewport',
           },
         });
       }
@@ -170,12 +236,12 @@ export function FacilitiesLayer({
           source: SOURCE,
           layout: {
             'icon-image': ['get', 'icon'],
-            'icon-size': 1,
+            'icon-size': ['coalesce', ['get', 'scale'], 1],
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
           },
           paint: {
-            'icon-opacity': ['coalesce', ['get', 'opacity'], 1],
+            'icon-opacity': opacityOf,
           },
         });
       }
@@ -202,9 +268,11 @@ export function FacilitiesLayer({
     ensure();
     map.on('style.load', ensure);
     map.on('styledata', ensure);
-    map.on('click', onClick);
-    map.on('mousemove', PINS, onMove);
-    map.on('mouseleave', PINS, onLeave);
+    if (interactive) {
+      map.on('click', onClick);
+      map.on('mousemove', PINS, onMove);
+      map.on('mouseleave', PINS, onLeave);
+    }
 
     return () => {
       disposed = true;
@@ -214,13 +282,62 @@ export function FacilitiesLayer({
       map.off('mousemove', PINS, onMove);
       map.off('mouseleave', PINS, onLeave);
     };
-  }, [map, geojson, hash, palette, stackSpecs]);
+  }, [map, geojson, hash, palette, stackSpecs, interactive]);
 
-  // Hover and selection ring: a filter on a plain layer, no feature-state.
+  // One loop drives year fades and marker motion. Each marker has its own
+  // tweens, so leaving one marker for another lets the first finish shrinking.
+  const tick = useRef<() => void>(() => {});
+  const kick = useRef(() => {
+    if (!raf.current) raf.current = requestAnimationFrame(() => tick.current());
+  });
+  tick.current = () => {
+    raf.current = 0;
+    const now = performance.now();
+    const calm = reducedMotion();
+    let busy = false;
+
+    for (const [slug, fd] of fades.current) {
+      const p = calm ? 1 : Math.min(1, Math.max(0, (now - fd.start) / FADE_MS));
+      opacity.current.set(slug, fd.from + (fd.to - fd.from) * (1 - Math.pow(1 - p, 3)));
+      if (p >= 1) fades.current.delete(slug);
+    }
+    if (fades.current.size > 0) busy = true;
+
+    for (const [slug, m] of motion.current) {
+      const a = step(m.hover, now);
+      const b = step(m.sel, now);
+      // A hovered marker keeps breathing until the pointer leaves it.
+      const breathing = m.hover.to === 1 && !calm;
+      if (a || b || breathing) busy = true;
+      else if (m.hover.value === 0 && m.sel.value === 0) motion.current.delete(slug);
+    }
+
+    const m = mapRef.current;
+    if (m && alive(m)) {
+      (m.getSource(SOURCE) as mapboxgl.GeoJSONSource | undefined)?.setData(dataWithOpacity.current());
+    }
+    if (busy) kick.current();
+  };
+
+  // Hover and selection are owned by the parent. Retarget every marker's clock.
   useEffect(() => {
-    if (!map || !alive(map) || !map.getLayer(RING)) return;
-    map.setFilter(RING, ringFilter([hoveredSlug, selectedSlug]));
-  }, [map, hoveredSlug, selectedSlug]);
+    const now = performance.now();
+    const calm = reducedMotion();
+    for (const slug of [hoveredSlug, selectedSlug]) {
+      if (slug && !motion.current.has(slug)) {
+        motion.current.set(slug, { hover: idle(), sel: idle(), hoverClock: now });
+      }
+    }
+    let changed = false;
+    for (const [slug, m] of motion.current) {
+      const h = slug === hoveredSlug ? 1 : 0;
+      if (h === 1 && m.hover.to === 0) m.hoverClock = now;
+      if (retarget(m.hover, h, now, calm ? 0 : h ? HOVER_IN_MS : HOVER_OUT_MS)) changed = true;
+      const s = slug === selectedSlug ? 1 : 0;
+      if (retarget(m.sel, s, now, calm ? 0 : s ? RING_IN_MS : RING_OUT_MS)) changed = true;
+    }
+    if (changed) kick.current();
+  }, [hoveredSlug, selectedSlug]);
 
   // Year changes: start a staggered fade for every facility whose visibility flipped.
   useEffect(() => {
@@ -241,25 +358,13 @@ export function FacilitiesLayer({
         start: now + (instant ? 0 : i * STAGGER_MS),
       });
     });
-    if (fades.current.size === 0 || raf.current) return;
-
-    const tick = () => {
-      raf.current = 0;
-      const m = mapRef.current;
-      const t = performance.now();
-      for (const [slug, fd] of fades.current) {
-        const p = instant ? 1 : Math.min(1, Math.max(0, (t - fd.start) / FADE_MS));
-        const eased = 1 - Math.pow(1 - p, 3);
-        opacity.current.set(slug, fd.from + (fd.to - fd.from) * eased);
-        if (p >= 1) fades.current.delete(slug);
-      }
-      if (m && alive(m)) {
-        (m.getSource(SOURCE) as mapboxgl.GeoJSONSource | undefined)?.setData(dataWithOpacity.current());
-      }
-      if (fades.current.size > 0) raf.current = requestAnimationFrame(tick);
-    };
-    raf.current = requestAnimationFrame(tick);
+    if (fades.current.size > 0) kick.current();
   }, [year, pinnedBySlug]);
+
+  // A map that arrives late (or a rebuilt source) must pick up the current motion.
+  useEffect(() => {
+    if (map && motion.current.size > 0) kick.current();
+  }, [map]);
 
   useEffect(() => () => {
     cancelAnimationFrame(raf.current);

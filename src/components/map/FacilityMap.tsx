@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type mapboxgl from 'mapbox-gl';
 import { TimeDock } from './TimeDock.js';
-import { MapRoot } from './MapRoot.js';
+import { MapRoot, type MapPair } from './MapRoot.js';
 import { StackFanout } from './StackFanout.js';
 import { FacilitiesLayer } from './FacilitiesLayer.js';
 import { HeadlineBlock } from '../kit/HeadlineBlock.js';
@@ -12,7 +11,7 @@ import { FacilityDetail, STATUS_LABEL } from './FacilityDetail.js';
 import { ICON_PATHS, FACILITY_TYPES, FACILITY_TYPE_ICON } from '../kit/iconPaths.js';
 import { YEAR_MAX, visibleInYear } from '../../lib/timeline.js';
 import { loadFacilities, loadMarkets } from '../../lib/loadData.js';
-import { usePalette } from '../../lib/useStatusColours.js';
+import { usePalette, usePalettes } from '../../lib/useStatusColours.js';
 import { getMode, setMode } from '../../theme/map-style.js';
 import { buildMarkers, isStackId } from '../../lib/campus.js';
 import { titleCase } from '../../lib/format.js';
@@ -38,26 +37,45 @@ function stackBackground(colour: string): string {
   return `center / 120% no-repeat url("data:image/svg+xml,${encodeURIComponent(svg)}"), transparent`;
 }
 
+/** Shows the mode a click switches to: sun while dark, moon while light. */
+function ThemeGlyph({ dark }: { dark: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+         strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {dark ? (
+        <>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </>
+      ) : (
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+      )}
+    </svg>
+  );
+}
+
 export function FacilityMap() {
   const facilities = useMemo(() => loadFacilities(), []);
   const markets = useMemo(() => loadMarkets(), []);
   const pinned = useMemo(() => facilities.filter((f) => f.pinned), [facilities]);
   const markers = useMemo(() => buildMarkers(facilities), [facilities]);
-  const [map, setMap] = useState<mapboxgl.Map | null>(null);
+  const [maps, setMaps] = useState<MapPair | null>(null);
+  const map = maps?.light ?? null; // the base map: pointer events, camera, projections
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const [dark, setDark] = useState(false);
   const [year, setYear] = useState(YEAR_MAX);
   const shown = useMemo(() => pinned.filter((f) => visibleInYear(f, year)).length, [pinned, year]);
   const palette = usePalette();
+  const palettes = usePalettes();
 
-  const handleReady = useCallback((m: mapboxgl.Map) => {
-    setMap(m);
-    setDark(getMode() === 'dark');
-  }, []);
+  const handleReady = useCallback((m: MapPair) => setMaps(m), []);
+
+  // Pick up the mode the pre-paint script resolved (stored choice, else the system's).
+  useEffect(() => setDark(getMode() === 'dark'), []);
   // The map is about to be removed: drop it so nothing touches it afterwards.
   const handleTeardown = useCallback(() => {
-    setMap(null);
+    setMaps(null);
     setHoveredSlug(null);
   }, []);
 
@@ -110,15 +128,28 @@ export function FacilityMap() {
       onTeardown={handleTeardown}
       insetLeft={selected ? 'calc(var(--detail-width) + var(--s4))' : '0px'}
     >
+      {/* Hover and selection are owned here. Only the base map takes pointer
+          events; the dark map renders the very same keys. */}
       <FacilitiesLayer
-        map={map}
+        map={maps?.light ?? null}
         markers={markers}
-        palette={palette}
+        palette={palettes?.light ?? null}
         hoveredSlug={hoveredSlug}
         selectedSlug={selectedSlug}
         year={year}
         onSelect={setSelectedSlug}
         onHover={setHoveredSlug}
+      />
+      <FacilitiesLayer
+        map={maps?.dark ?? null}
+        markers={markers}
+        palette={palettes?.dark ?? null}
+        hoveredSlug={hoveredSlug}
+        selectedSlug={selectedSlug}
+        year={year}
+        onSelect={setSelectedSlug}
+        onHover={setHoveredSlug}
+        interactive={false}
       />
 
       <HeadlineBlock title="Data centres" subline="Singapore and Johor" live>
@@ -137,7 +168,7 @@ export function FacilityMap() {
           label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
           onClick={toggleMode}
         >
-          {dark ? '☀' : '☾'}
+          <ThemeGlyph dark={dark} />
         </ControlButton>
       </ControlStack>
 

@@ -1,11 +1,26 @@
 import { useEffect, useState } from 'react';
-import { statusColours, halo } from '../theme/map-style.js';
+import { statusColours, halo, markerAccent, getMode, type Mode } from '../theme/map-style.js';
 import type { Status } from '../data/schema.js';
 
 export type Palette = {
   status: Record<Status, string>;
   halo: { width: number; colour: string };
+  /** Neutral colour for hover disc and selection ring. */
+  accent: string;
 };
+
+function paletteFor(mode?: Mode): Palette {
+  return { status: statusColours(mode), halo: halo(mode), accent: markerAccent(mode) };
+}
+
+/** Both modes' palettes, for the two stacked maps. Null until mounted. */
+export function usePalettes(): Record<Mode, Palette> | null {
+  const [palettes, setPalettes] = useState<Record<Mode, Palette> | null>(null);
+  useEffect(() => {
+    setPalettes({ light: paletteFor('light'), dark: paletteFor('dark') });
+  }, []);
+  return palettes;
+}
 
 /**
  * Theme colours live in CSS custom properties, which resolve only once the
@@ -21,7 +36,7 @@ export function usePalette(): Palette | null {
   const [palette, setPalette] = useState<Palette | null>(null);
 
   useEffect(() => {
-    const resolve = () => setPalette({ status: statusColours(), halo: halo() });
+    const resolve = () => setPalette(paletteFor(getMode()));
     resolve();
 
     const observer = new MutationObserver(resolve);

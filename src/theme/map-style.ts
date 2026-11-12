@@ -22,10 +22,30 @@ export function basemapFor(mode: Mode): string {
  * NOTE: only resolvable once the stylesheet is applied. Call from an effect,
  * never a render body. Use `useStatusColours()` in src/lib/.
  */
-function token(name: string): string {
+function token(name: string, mode?: Mode): string {
   if (typeof window === 'undefined') return 'transparent';
-  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const el = mode ? modeProbe(mode) : document.documentElement;
+  const raw = getComputedStyle(el).getPropertyValue(name).trim();
   return raw ? toMapboxColour(raw) : 'transparent';
+}
+
+/**
+ * Both basemaps are mounted at once, so each needs its own mode's colours
+ * regardless of which mode the page is showing. A hidden element carrying
+ * data-mode resolves the tokens for that mode (tokens.css declares them on
+ * every [data-mode] element for exactly this).
+ */
+const probes: Partial<Record<Mode, HTMLElement>> = {};
+function modeProbe(mode: Mode): HTMLElement {
+  let el = probes[mode];
+  if (!el || !el.isConnected) {
+    el = document.createElement('div');
+    el.hidden = true;
+    el.dataset.mode = mode;
+    document.body.appendChild(el);
+    probes[mode] = el;
+  }
+  return el;
 }
 
 let probe: CanvasRenderingContext2D | null = null;
@@ -66,22 +86,30 @@ export function toMapboxColour(value: string): string {
   }
 }
 
-export function statusColours(): Record<Status, string> {
+export function statusColours(mode?: Mode): Record<Status, string> {
   return {
-    operational: token('--status-operational'),
-    under_construction: token('--status-under-construction'),
-    planning: token('--status-planning'),
-    announced: token('--status-announced'),
-    decommissioned: token('--status-decommissioned'),
+    operational: token('--status-operational', mode),
+    under_construction: token('--status-under-construction', mode),
+    planning: token('--status-planning', mode),
+    announced: token('--status-announced', mode),
+    decommissioned: token('--status-decommissioned', mode),
   };
 }
 
+/** Neutral colour for the hover disc and selection ring. Never a status colour. */
+export function markerAccent(mode?: Mode): string {
+  return token('--marker-accent', mode);
+}
+
 /** Points must read against terrain — a halo is structural, not decorative. */
-export function halo(): { width: number; colour: string } {
-  return { width: 1.5, colour: token('--raised') };
+export function halo(mode?: Mode): { width: number; colour: string } {
+  return { width: 1.5, colour: token('--raised', mode) };
 }
 
 export type Mode = 'light' | 'dark';
+
+/** Cross-fade between the two basemaps. Keep in step with --theme-ms in tokens.css. */
+export const THEME_MS = 760;
 
 export const MODE_STORAGE_KEY = 'map-kit-mode';
 

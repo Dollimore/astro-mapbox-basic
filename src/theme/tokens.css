@@ -64,7 +64,8 @@
 }
 
 /* ---------- 2 · SEMANTIC · light ------------------------------------------- */
-:root {
+/* [data-mode="light"] lets a probe element resolve light values while the page is dark. */
+:root, [data-mode="light"] {
   --canvas: #fafafa;
   --raised: #ffffff;
   --sunken: #f5f5f5;
@@ -94,6 +95,10 @@
 
   --price: #18214f;
 
+  --scrollbar-thumb: #d4d4d4;
+  --scrollbar-thumb-hover: #a3a3a3;
+  --scrollbar-track: transparent;
+
   /* Panel fill: 60% of the raised surface. Hex-alpha first for older engines,
      color-mix below where supported — the same pattern the source theme uses. */
   --panel-fill: #ffffff99;        /* 60% — the source theme, verbatim */
@@ -102,7 +107,7 @@
 }
 
 @supports (color: color-mix(in lab, red, red)) {
-  :root {
+  :root, [data-mode="light"] {
     --panel-fill: color-mix(in oklab, var(--raised) 60%, transparent);
     --panel-fill-map: color-mix(in oklab, var(--raised) 92%, transparent);
     --panel-fill-solid: color-mix(in oklab, var(--raised) 95%, transparent);
@@ -139,6 +144,10 @@
   --status-violet: var(--color-violet-300);
 
   --price: #848ec0;
+
+  --scrollbar-thumb: #404040;
+  --scrollbar-thumb-hover: #737373;
+  --scrollbar-track: transparent;
 
   --panel-fill: #26262699;
   --panel-fill-map: #171717eb;
@@ -203,13 +212,25 @@
   --t-med:  240ms;
   --t-slow: 500ms;
 
-  /* Data status accents ride the semantic system, so they re-tune per mode
-     automatically — 700-step in light, 300-step in dark. */
+  /* Theme cross-fade. The two basemaps fade over this long; map-style.ts
+     THEME_MS is the same number and drives the JS side. */
+  --theme-ms: 760ms;
+}
+
+/* Data status accents ride the semantic system, so they re-tune per mode
+   automatically — 700-step in light, 300-step in dark. Declared on every
+   [data-mode] element too, so a probe can read either mode while the other is
+   showing (both maps are mounted at once). */
+:root, [data-mode] {
   --status-operational:       var(--success);
   --status-under-construction: var(--alert);
   --status-planning:          var(--info);
   --status-announced:         var(--status-violet);
   --status-decommissioned:    var(--danger);
+
+  /* Hover disc and selection ring. Neutral on purpose: colour already means
+     status, so the interaction layer never adds a second colour meaning. */
+  --marker-accent: var(--strong);
 }
 
 [data-mode="dark"] {
