@@ -8,6 +8,8 @@ import { test, expect } from '@playwright/test';
  */
 test.describe('smoke', () => {
   test('map loads with no console errors', async ({ page }) => {
+    // Software-rendered WebGL on a busy CI box or laptop can take a minute or two.
+    test.setTimeout(150_000);
     const errors: string[] = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
@@ -16,7 +18,7 @@ test.describe('smoke', () => {
 
     await expect(page.getByTestId('map-root')).toBeVisible();
     await expect(page.getByTestId('map-error')).toHaveCount(0);
-    await expect(page.locator('html')).toHaveAttribute('data-map-ready', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-map-ready', 'true', { timeout: 120_000 });
     await expect(page.locator('.mapboxgl-canvas').first()).toBeVisible();
 
     expect(errors, `console errors:\n${errors.join('\n')}`).toEqual([]);
