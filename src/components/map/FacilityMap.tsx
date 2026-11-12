@@ -7,6 +7,8 @@ import { CounterStrip } from '../kit/CounterStrip.js';
 import { ControlStack, ControlButton } from '../kit/ControlStack.js';
 import { LegendCanvas } from '../kit/LegendCanvas.js';
 import { DetailSidebar } from '../kit/DetailSidebar.js';
+import { StackFanout } from './StackFanout.js';
+import { buildMarkers, isStack } from '../../lib/campus.js';
 import { FacilityDetail } from './FacilityDetail.js';
 import { TimeDock, type MarketBlock } from './TimeDock.js';
 import { checkAgainstRollups, liveMw, pipelineMw } from '../../lib/capacity.js';
@@ -21,6 +23,7 @@ const CENTRE: [number, number] = [103.78, 1.42];
 export function FacilityMap() {
   const facilities = useMemo(() => loadFacilities(), []);
   const markets = useMemo(() => loadMarkets(), []);
+  const markers = useMemo(() => buildMarkers(facilities), [facilities]);
   const pinned = useMemo(() => facilities.filter((f) => f.pinned === true), [facilities]);
   const [map, setMap] = useState<mapboxgl.Map | null>(null);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
@@ -73,7 +76,8 @@ export function FacilityMap() {
     [markets, facilities, year],
   );
 
-  const selected = pinned.find((f) => f.slug === selectedSlug) ?? null;
+  const selected = isStack(selectedSlug) ? null : pinned.find((f) => f.slug === selectedSlug) ?? null;
+  const openStack = isStack(selectedSlug) ? markers.find((m) => m.id === selectedSlug) ?? null : null;
   const operational = pinned.filter((f) => f.status === 'operational').length;
   const dim = 'var(--ink-dim)';
 
@@ -86,7 +90,7 @@ export function FacilityMap() {
     >
       <FacilitiesLayer
         map={map}
-        facilities={facilities}
+        markers={markers}
         palette={palette}
         onSelect={setSelectedSlug}
         onHover={setHoveredSlug}
@@ -129,6 +133,7 @@ export function FacilityMap() {
             { label: 'Planning', colour: palette.status.planning },
             { label: 'Announced', colour: palette.status.announced },
             { label: 'Decommissioned', colour: palette.status.decommissioned },
+            { label: 'Campus stack (count, best status)', colour: `${glyphDataUri('server')} center / 70% no-repeat ${dim}` },
             { label: 'Hyperscale', colour: `${glyphDataUri('campus')} center / 80% no-repeat ${dim}` },
             { label: 'Colocation', colour: `${glyphDataUri('server')} center / 80% no-repeat ${dim}` },
             { label: 'Wholesale', colour: `${glyphDataUri('building')} center / 80% no-repeat ${dim}` },
@@ -136,6 +141,14 @@ export function FacilityMap() {
           ]}
         />
       )}
+
+      <StackFanout
+        map={map}
+        marker={openStack}
+        year={year}
+        onPick={setSelectedSlug}
+        onClose={() => setSelectedSlug(null)}
+      />
 
       <DetailSidebar
         open={selected !== null}

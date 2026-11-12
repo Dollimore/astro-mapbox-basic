@@ -1,0 +1,17 @@
+.fanout { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.fanout__scrim { position: absolute; inset: 0; background: color-mix(in oklab, var(--canvas) 40%, transparent); opacity: 0; transition: opacity var(--t-med) var(--ease); pointer-events: auto; }
+.fanout[data-open="true"] .fanout__scrim { opacity: 1; }
+.fanout__card {
+  position: absolute; display: flex; flex-direction: column; pointer-events: auto;
+  opacity: 0; transform: scale(0.85);
+  transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease);
+}
+.fanout[data-open="true"] .fanout__card { opacity: 1; transform: scale(1); }
+.fanout__head { display: flex; justify-content: space-between; padding: var(--s3) var(--s4); font-size: var(--text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); border-bottom: 1px solid var(--stroke); }
+.fanout__body { overflow: auto; padding: var(--s2); display: grid; place-items: center; scrollbar-width: thin; }
+.fanout__face { position: relative; flex: none; }
+.fanout__member { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: var(--s1); width: 6.5rem; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--ink); }
+.fanout__box { display: grid; place-items: center; width: var(--s8); height: var(--s8); border-radius: var(--radius-chip); background: var(--chip); border: 2px solid var(--raised); box-shadow: var(--glass-shadow); }
+.fanout__box .kit-icon { color: var(--raised); }
+.fanout__name { font-size: var(--text-xs); text-align: center; line-height: 1.2; }
+.fanout__member:hover .fanout__box { outline: 2px solid var(--strong); }
