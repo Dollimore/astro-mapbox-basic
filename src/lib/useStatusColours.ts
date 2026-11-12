@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { statusColours, halo } from '../theme/map-style.js';
+import { statusColours, halo, ringColour } from '../theme/map-style.js';
 import type { Status } from '../data/schema.js';
 
 export type Palette = {
   status: Record<Status, string>;
   halo: { width: number; colour: string };
+  ring: string;
 };
 
 /**
@@ -21,7 +22,7 @@ export function usePalette(): Palette | null {
   const [palette, setPalette] = useState<Palette | null>(null);
 
   useEffect(() => {
-    const resolve = () => setPalette({ status: statusColours(), halo: halo() });
+    const resolve = () => setPalette({ status: statusColours(), halo: halo(), ring: ringColour() });
     resolve();
 
     const observer = new MutationObserver(resolve);

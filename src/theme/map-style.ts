@@ -76,6 +76,11 @@ export function statusColours(): Record<Status, string> {
   };
 }
 
+/** Selection ring colour. Neutral: colour already means status. */
+export function ringColour(): string {
+  return token('--strong');
+}
+
 /** Points must read against terrain — a halo is structural, not decorative. */
 export function halo(): { width: number; colour: string } {
   return { width: 1.5, colour: token('--raised') };

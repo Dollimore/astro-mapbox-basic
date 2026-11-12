@@ -1,0 +1,15 @@
+/* A floating panel on the left, under the top edge and clear of the dock. */
+.kit-detail { bottom: calc(var(--dock-height, 0px) + var(--s8)); }
+.kit-detail__body { overflow-y: auto; }
+.fd { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4); font-size: var(--text-sm); }
+.fd__chip { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s3); border: 1px solid var(--chip); color: var(--chip); border-radius: var(--radius-chip); font-size: var(--text-xs); }
+.fd__chip i { width: var(--s2); height: var(--s2); border-radius: 50%; background: var(--chip); }
+.fd__section { display: flex; flex-direction: column; gap: var(--s1); }
+.fd__h { margin: 0 0 var(--s1); display: flex; align-items: center; gap: var(--s2); font-size: var(--text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); font-weight: 600; }
+.fd__row { display: flex; justify-content: space-between; gap: var(--s3); color: var(--ink); }
+.fd__row span:first-child { color: var(--ink-dim); }
+.fd__hint { margin: var(--s1) 0 0; color: var(--ink-dim); font-size: var(--text-xs); }
+.fd__list, .fd__timeline { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); }
+.fd__timeline li { display: flex; flex-direction: column; }
+.fd__timeline p { margin: 0; color: var(--ink-dim); font-size: var(--text-xs); }
+.fd__dim { color: var(--ink-dim); font-size: var(--text-xs); }

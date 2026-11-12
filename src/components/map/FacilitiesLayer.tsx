@@ -13,6 +13,7 @@ export type FacilitiesLayerProps = {
   onSelect: (slug: string | null) => void;
   onHover: (slug: string | null) => void;
   year: number;
+  selectedSlug: string | null;
 };
 
 const FADE_MS = 350;
@@ -20,6 +21,7 @@ const STAGGER_MS = 40;
 
 const SOURCE = 'facilities';
 const LAYER = 'facilities-pins';
+const RING = 'facilities-ring';
 
 function hash(s: string): string {
   let h = 5381;
@@ -32,7 +34,9 @@ function hash(s: string): string {
  * and guarded: MapRoot can remove the map at any time, and styledata fires on
  * paint changes too, so setData only runs when the data hash changes.
  */
-export function FacilitiesLayer({ map, facilities, palette, onSelect, onHover, year }: FacilitiesLayerProps) {
+export function FacilitiesLayer({ map, facilities, palette, onSelect, onHover, year, selectedSlug }: FacilitiesLayerProps) {
+  const selRef = useRef(selectedSlug);
+  selRef.current = selectedSlug;
   const cb = useRef({ onSelect, onHover });
   cb.current = { onSelect, onHover };
   const yearRef = useRef(year);
@@ -85,6 +89,22 @@ export function FacilitiesLayer({ map, facilities, palette, onSelect, onHover, y
       } else if (lastHash !== dataHash) {
         src.setData(data);
         lastHash = dataHash;
+      }
+      if (!map.getLayer(RING)) {
+        map.addLayer({
+          id: RING,
+          type: 'circle',
+          source: SOURCE,
+          filter: ['==', ['get', 'slug'], selRef.current ?? ''],
+          paint: {
+            'circle-radius': 26,
+            'circle-color': palette.ring,
+            'circle-opacity': 0.16,
+            'circle-stroke-width': 2,
+            'circle-stroke-color': palette.ring,
+            'circle-stroke-opacity': 0.45,
+          },
+        });
       }
       if (!map.getLayer(LAYER)) {
         map.addLayer({
@@ -166,6 +186,11 @@ export function FacilitiesLayer({ map, facilities, palette, onSelect, onHover, y
       }
     };
   }, [map, facilities, palette]);
+
+  // Selection ring: a soft disc behind the selected marker.
+  useEffect(() => {
+    if (map && map.getStyle() && map.getLayer(RING)) map.setFilter(RING, ['==', ['get', 'slug'], selectedSlug ?? '']);
+  }, [map, selectedSlug, palette]);
 
   // Fade towards the visibility the year asks for, one facility after another.
   useEffect(() => {

@@ -6,7 +6,8 @@ import { HeadlineBlock } from '../kit/HeadlineBlock.js';
 import { CounterStrip } from '../kit/CounterStrip.js';
 import { ControlStack, ControlButton } from '../kit/ControlStack.js';
 import { LegendCanvas } from '../kit/LegendCanvas.js';
-import { DetailSidebar, type DetailTone } from '../kit/DetailSidebar.js';
+import { DetailSidebar } from '../kit/DetailSidebar.js';
+import { FacilityDetail } from './FacilityDetail.js';
 import { TimeDock, type MarketBlock } from './TimeDock.js';
 import { checkAgainstRollups, liveMw, pipelineMw } from '../../lib/capacity.js';
 import { visibleInYear, YEAR_MAX, YEAR_MIN } from '../../lib/timeline.js';
@@ -14,16 +15,6 @@ import { loadFacilities, loadMarkets } from '../../lib/loadData.js';
 import { usePalette } from '../../lib/useStatusColours.js';
 import { glyphDataUri } from '../../lib/markerImages.js';
 import { getMode, setMode } from '../../theme/map-style.js';
-import { titleCase } from '../../lib/format.js';
-import type { Status } from '../../data/schema.js';
-
-const TONE: Record<Status, DetailTone> = {
-  operational: 'success',
-  under_construction: 'alert',
-  planning: 'info',
-  announced: 'info',
-  decommissioned: 'danger',
-};
 
 const CENTRE: [number, number] = [103.78, 1.42];
 
@@ -92,7 +83,6 @@ export function FacilityMap() {
       zoom={10.15}
       onReady={handleReady}
       onTeardown={handleTeardown}
-      insetLeft={selected ? 'calc(var(--detail-width) + var(--s4))' : '0px'}
     >
       <FacilitiesLayer
         map={map}
@@ -101,6 +91,7 @@ export function FacilityMap() {
         onSelect={setSelectedSlug}
         onHover={setHoveredSlug}
         year={year}
+        selectedSlug={selectedSlug}
       />
 
       <TimeDock
@@ -150,9 +141,10 @@ export function FacilityMap() {
         open={selected !== null}
         eyebrow={selected?.operator ?? undefined}
         title={selected?.name ?? ''}
-        badge={selected ? { label: titleCase(selected.status), tone: TONE[selected.status] } : undefined}
         onClose={() => setSelectedSlug(null)}
-      />
+      >
+        {selected && <FacilityDetail facility={selected} all={facilities} />}
+      </DetailSidebar>
 
     </MapRoot>
   );
