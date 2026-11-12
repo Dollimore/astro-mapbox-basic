@@ -1,4 +1,4 @@
-import type { Feature } from '../data/schema.js';
+import type { Status } from '../data/schema.js';
 
 /**
  * The basemap is deliberately the same in both modes. The doctrine is that the
@@ -66,12 +66,13 @@ export function toMapboxColour(value: string): string {
   }
 }
 
-export function statusColours(): Record<Feature['status'], string> {
+export function statusColours(): Record<Status, string> {
   return {
     operational: token('--status-operational'),
-    construction: token('--status-construction'),
+    under_construction: token('--status-under-construction'),
+    planning: token('--status-planning'),
     announced: token('--status-announced'),
-    halted: token('--status-halted'),
+    decommissioned: token('--status-decommissioned'),
   };
 }
 

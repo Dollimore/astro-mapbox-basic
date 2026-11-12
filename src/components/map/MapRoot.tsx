@@ -10,6 +10,8 @@ export type MapRootProps = {
   zoom?: number;
   children?: ReactNode;
   onReady?: (map: mapboxgl.Map) => void;
+  /** Fires just before map.remove(), so children can drop work and references. */
+  onTeardown?: () => void;
   /** CSS length the left-anchored chrome should clear, e.g. an open sidebar. */
   insetLeft?: string;
   /** CSS length the right-anchored chrome should clear. */
@@ -21,11 +23,14 @@ export function MapRoot({
   zoom = 10.5,
   children,
   onReady,
+  onTeardown,
   insetLeft = '0px',
   insetRight = '0px',
 }: MapRootProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
+  const teardownRef = useRef(onTeardown);
+  teardownRef.current = onTeardown;
   const [error, setError] = useState<string | null>(null);
   const [mode, setModeState] = useState<Mode>('light');
   const previousView = useRef<{ center: [number, number]; zoom: number } | null>(null);
@@ -73,6 +78,7 @@ export function MapRoot({
         previousView.current = { center: [c.lng, c.lat], zoom: map.current.getZoom() };
       }
       document.documentElement.removeAttribute('data-map-ready');
+      teardownRef.current?.();
       map.current?.remove();
       map.current = null;
     };

@@ -1,0 +1,113 @@
+import { useCallback, useMemo, useState } from 'react';
+import type mapboxgl from 'mapbox-gl';
+import { MapRoot } from './MapRoot.js';
+import { FacilitiesLayer } from './FacilitiesLayer.js';
+import { HeadlineBlock } from '../kit/HeadlineBlock.js';
+import { CounterStrip } from '../kit/CounterStrip.js';
+import { ControlStack, ControlButton } from '../kit/ControlStack.js';
+import { LegendCanvas } from '../kit/LegendCanvas.js';
+import { HintToast } from '../kit/HintToast.js';
+import { DetailSidebar, type DetailTone } from '../kit/DetailSidebar.js';
+import { loadFacilities } from '../../lib/loadData.js';
+import { usePalette } from '../../lib/useStatusColours.js';
+import { glyphDataUri } from '../../lib/markerImages.js';
+import { getMode, setMode } from '../../theme/map-style.js';
+import { titleCase } from '../../lib/format.js';
+import type { Status } from '../../data/schema.js';
+
+const TONE: Record<Status, DetailTone> = {
+  operational: 'success',
+  under_construction: 'alert',
+  planning: 'info',
+  announced: 'info',
+  decommissioned: 'danger',
+};
+
+const CENTRE: [number, number] = [103.78, 1.42];
+
+export function FacilityMap() {
+  const facilities = useMemo(() => loadFacilities(), []);
+  const pinned = useMemo(() => facilities.filter((f) => f.pinned === true), [facilities]);
+  const [map, setMap] = useState<mapboxgl.Map | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [, setHoveredSlug] = useState<string | null>(null);
+  const [dark, setDark] = useState(false);
+  const palette = usePalette();
+
+  const handleReady = useCallback((m: mapboxgl.Map) => {
+    setMap(m);
+    setDark(getMode() === 'dark');
+  }, []);
+  const handleTeardown = useCallback(() => setMap(null), []);
+
+  const toggleMode = useCallback(() => {
+    const next = getMode() === 'dark' ? 'light' : 'dark';
+    setMode(next);
+    setDark(next === 'dark');
+  }, []);
+
+  const selected = pinned.find((f) => f.slug === selectedSlug) ?? null;
+  const operational = pinned.filter((f) => f.status === 'operational').length;
+  const dim = 'var(--ink-dim)';
+
+  return (
+    <MapRoot
+      center={CENTRE}
+      zoom={10.15}
+      onReady={handleReady}
+      onTeardown={handleTeardown}
+      insetLeft={selected ? 'calc(var(--detail-width) + var(--s4))' : '0px'}
+    >
+      <FacilitiesLayer
+        map={map}
+        facilities={facilities}
+        palette={palette}
+        onSelect={setSelectedSlug}
+        onHover={setHoveredSlug}
+      />
+
+      <HeadlineBlock title="Data centres" subline="Singapore and Johor" live>
+        <CounterStrip
+          primary={{ label: 'facilities', value: pinned.length }}
+          secondary={[{ label: 'operational', value: operational }]}
+        />
+      </HeadlineBlock>
+
+      <ControlStack>
+        <ControlButton label="Zoom in" onClick={() => map?.zoomIn()}>+</ControlButton>
+        <ControlButton label="Zoom out" onClick={() => map?.zoomOut()}>−</ControlButton>
+        <ControlButton label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleMode}>
+          {dark ? '☀' : '☾'}
+        </ControlButton>
+      </ControlStack>
+
+      {palette && (
+        <LegendCanvas
+          mode="swatches"
+          title="Status and type"
+          items={[
+            { label: 'Operational', colour: palette.status.operational },
+            { label: 'Under construction', colour: palette.status.under_construction },
+            { label: 'Planning', colour: palette.status.planning },
+            { label: 'Announced', colour: palette.status.announced },
+            { label: 'Decommissioned', colour: palette.status.decommissioned },
+            { label: 'Hyperscale', colour: `${glyphDataUri('campus')} center / 80% no-repeat ${dim}` },
+            { label: 'Colocation', colour: `${glyphDataUri('server')} center / 80% no-repeat ${dim}` },
+            { label: 'Wholesale', colour: `${glyphDataUri('building')} center / 80% no-repeat ${dim}` },
+            { label: 'Enterprise', colour: `${glyphDataUri('company')} center / 80% no-repeat ${dim}` },
+          ]}
+        />
+      )}
+
+      <DetailSidebar
+        open={selected !== null}
+        eyebrow={selected?.operator ?? undefined}
+        title={selected?.name ?? ''}
+        badge={selected ? { label: titleCase(selected.status), tone: TONE[selected.status] } : undefined}
+        onClose={() => setSelectedSlug(null)}
+      />
+
+      <HintToast text="Click a marker to inspect it" />
+    </MapRoot>
+  );
+}

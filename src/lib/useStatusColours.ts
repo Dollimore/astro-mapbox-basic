@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { statusColours, halo } from '../theme/map-style.js';
-import type { Feature } from '../data/schema.js';
+import type { Status } from '../data/schema.js';
 
 export type Palette = {
-  status: Record<Feature['status'], string>;
+  status: Record<Status, string>;
   halo: { width: number; colour: string };
 };
 
