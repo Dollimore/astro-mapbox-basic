@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type mapboxgl from 'mapbox-gl';
 import { MapRoot } from './MapRoot.js';
 import { FacilitiesLayer } from './FacilitiesLayer.js';
@@ -8,6 +8,8 @@ import { ControlStack, ControlButton } from '../kit/ControlStack.js';
 import { LegendCanvas } from '../kit/LegendCanvas.js';
 import { HintToast } from '../kit/HintToast.js';
 import { DetailSidebar, type DetailTone } from '../kit/DetailSidebar.js';
+import { TimeDock } from './TimeDock.js';
+import { visibleInYear, YEAR_MAX, YEAR_MIN } from '../../lib/timeline.js';
 import { loadFacilities } from '../../lib/loadData.js';
 import { usePalette } from '../../lib/useStatusColours.js';
 import { glyphDataUri } from '../../lib/markerImages.js';
@@ -32,6 +34,24 @@ export function FacilityMap() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [, setHoveredSlug] = useState<string | null>(null);
   const [dark, setDark] = useState(false);
+  const [year, setYear] = useState(YEAR_MAX);
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => {
+      setYear((y) => {
+        if (y >= YEAR_MAX) { setPlaying(false); return YEAR_MAX; }
+        return y + 1;
+      });
+    }, 250);
+    return () => clearInterval(id);
+  }, [playing]);
+
+  const togglePlay = () => {
+    if (!playing && year >= YEAR_MAX) setYear(YEAR_MIN);
+    setPlaying((p) => !p);
+  };
   const palette = usePalette();
 
   const handleReady = useCallback((m: mapboxgl.Map) => {
@@ -64,6 +84,16 @@ export function FacilityMap() {
         palette={palette}
         onSelect={setSelectedSlug}
         onHover={setHoveredSlug}
+        year={year}
+      />
+
+      <TimeDock
+        year={year}
+        onYear={(y) => { setPlaying(false); setYear(y); }}
+        shown={pinned.filter((f) => visibleInYear(f, year)).length}
+        total={pinned.length}
+        playing={playing}
+        onPlayToggle={togglePlay}
       />
 
       <HeadlineBlock title="Data centres" subline="Singapore and Johor" live>

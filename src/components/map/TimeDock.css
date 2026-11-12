@@ -1,0 +1,34 @@
+.time-dock {
+  position: absolute;
+  bottom: var(--s4);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(36rem, calc(100% - var(--s8)));
+  padding: var(--s3) var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.time-dock__head { display: flex; align-items: center; justify-content: space-between; }
+.time-dock__year { font-size: var(--text-xl); color: var(--ink-max); }
+.time-dock__play {
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--ink-max);
+  background: var(--sunken);
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius-chip);
+  padding: var(--s1) var(--s3);
+  cursor: pointer;
+}
+.time-dock__play:hover { background: var(--hover); }
+.time-dock__track { position: relative; padding-bottom: var(--s6); }
+.time-dock__track input { width: 100%; accent-color: var(--strong); margin: 0; }
+.time-dock__eras { position: absolute; left: 0; right: 0; top: var(--s4); height: var(--s6); pointer-events: none; }
+.time-dock__era { position: absolute; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+.time-dock__era i { display: block; width: 1px; height: var(--s2); background: var(--ink-dim); }
+.time-dock__era b { font-weight: 400; font-size: var(--text-xs); color: var(--ink-dim); white-space: nowrap; }
+.time-dock__note { margin: 0; font-size: var(--text-xs); color: var(--ink-dim); }
+
+/* Keep the bottom clear: the legend rides above the dock. */
+.kit-legend { bottom: calc(var(--dock-height, 0px) + var(--s8)); }

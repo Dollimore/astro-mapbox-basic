@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { visibleInYear } from '../../lib/timeline.js';
 import type mapboxgl from 'mapbox-gl';
 import type { Facility } from '../../data/schema.js';
 import type { Palette } from '../../lib/useStatusColours.js';
@@ -11,7 +12,11 @@ export type FacilitiesLayerProps = {
   palette: Palette | null;
   onSelect: (slug: string | null) => void;
   onHover: (slug: string | null) => void;
+  year: number;
 };
+
+const FADE_MS = 350;
+const STAGGER_MS = 40;
 
 const SOURCE = 'facilities';
 const LAYER = 'facilities-pins';
@@ -27,9 +32,16 @@ function hash(s: string): string {
  * and guarded: MapRoot can remove the map at any time, and styledata fires on
  * paint changes too, so setData only runs when the data hash changes.
  */
-export function FacilitiesLayer({ map, facilities, palette, onSelect, onHover }: FacilitiesLayerProps) {
+export function FacilitiesLayer({ map, facilities, palette, onSelect, onHover, year }: FacilitiesLayerProps) {
   const cb = useRef({ onSelect, onHover });
   cb.current = { onSelect, onHover };
+  const yearRef = useRef(year);
+  yearRef.current = year;
+  // Current opacity per slug, and running fades.
+  const opacity = useRef(new Map<string, number>());
+  const fades = useRef(new Map<string, { from: number; to: number; start: number }>());
+  const rafRef = useRef(0);
+  const pushRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!map || !palette) return;
@@ -39,17 +51,23 @@ export function FacilitiesLayer({ map, facilities, palette, onSelect, onHover }:
 
     const alive = () => !disposed && !!map.getStyle();
 
-    const geojson = {
+    const pinned = facilities.filter((f) => f.pinned === true);
+    for (const f of pinned) {
+      if (!opacity.current.has(f.slug)) opacity.current.set(f.slug, visibleInYear(f, yearRef.current) ? 1 : 0);
+    }
+    const build = () => ({
       type: 'FeatureCollection' as const,
-      features: facilities
-        .filter((f) => f.pinned === true)
-        .map((f) => ({
-          type: 'Feature' as const,
-          geometry: { type: 'Point' as const, coordinates: [f.lng, f.lat] },
-          properties: { slug: f.slug, status: f.status, marker: markerId(f.status, iconForType(f.facility_type)) },
-        })),
-    };
-    const dataHash = hash(JSON.stringify(geojson));
+      features: pinned.map((f) => ({
+        type: 'Feature' as const,
+        geometry: { type: 'Point' as const, coordinates: [f.lng, f.lat] },
+        properties: {
+          slug: f.slug,
+          status: f.status,
+          marker: markerId(f.status, iconForType(f.facility_type)),
+          opacity: opacity.current.get(f.slug) ?? 1,
+        },
+      })),
+    });
     const paletteKey = JSON.stringify(palette.status);
 
     const ensure = () => {
@@ -59,11 +77,13 @@ export function FacilitiesLayer({ map, facilities, palette, onSelect, onHover }:
         lastPalette = paletteKey;
       }
       const src = map.getSource(SOURCE) as mapboxgl.GeoJSONSource | undefined;
+      const data = build();
+      const dataHash = hash(JSON.stringify(data));
       if (!src) {
-        map.addSource(SOURCE, { type: 'geojson', data: geojson });
+        map.addSource(SOURCE, { type: 'geojson', data });
         lastHash = dataHash;
       } else if (lastHash !== dataHash) {
-        src.setData(geojson);
+        src.setData(data);
         lastHash = dataHash;
       }
       if (!map.getLayer(LAYER)) {
@@ -77,30 +97,48 @@ export function FacilitiesLayer({ map, facilities, palette, onSelect, onHover }:
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
           },
+          paint: { 'icon-opacity': ['coalesce', ['get', 'opacity'], 1] },
         });
       }
-      document.documentElement.dataset.featuresRendered = String(geojson.features.length);
+      document.documentElement.dataset.featuresRendered = String(pinned.length);
     };
 
     type Hit = { features?: { properties?: Record<string, unknown> | null }[] };
+    const firstVisible = (e: mapboxgl.MapMouseEvent): string | null => {
+      for (const ft of (e as unknown as Hit).features ?? []) {
+        const slug = ft.properties?.slug as string | undefined;
+        if (slug && (opacity.current.get(slug) ?? 1) >= 0.5) return slug;
+      }
+      return null;
+    };
     const onClick = (e: mapboxgl.MapMouseEvent) => {
       if (!alive()) return;
-      const slug = (e as unknown as Hit).features?.[0]?.properties?.slug as string | undefined;
+      const slug = firstVisible(e);
       if (slug) cb.current.onSelect(slug);
     };
     const onBackground = (e: mapboxgl.MapMouseEvent) => {
       if (!alive() || !map.getLayer(LAYER)) return;
-      if (map.queryRenderedFeatures(e.point, { layers: [LAYER] }).length === 0) cb.current.onSelect(null);
+      const hits = map.queryRenderedFeatures(e.point, { layers: [LAYER] });
+      if (!hits.some((h) => (opacity.current.get((h as unknown as { properties?: Record<string, unknown> }).properties?.slug as string) ?? 1) >= 0.5)) cb.current.onSelect(null);
     };
     const enter = (e: mapboxgl.MapMouseEvent) => {
       if (!alive()) return;
       map.getCanvas().style.cursor = 'pointer';
-      cb.current.onHover(((e as unknown as Hit).features?.[0]?.properties?.slug as string) ?? null);
+      cb.current.onHover(firstVisible(e));
     };
     const leave = () => {
       if (!alive()) return;
       map.getCanvas().style.cursor = '';
       cb.current.onHover(null);
+    };
+
+    pushRef.current = () => {
+      if (!alive()) return;
+      const src = map.getSource(SOURCE) as mapboxgl.GeoJSONSource | undefined;
+      if (!src) return;
+      const data = build();
+      lastHash = hash(JSON.stringify(data));
+      src.setData(data);
     };
 
     ensure();
@@ -113,6 +151,8 @@ export function FacilitiesLayer({ map, facilities, palette, onSelect, onHover }:
 
     return () => {
       disposed = true;
+      cancelAnimationFrame(rafRef.current);
+      pushRef.current = null;
       // The map may already be removed; off() on a removed map is a no-op.
       try {
         map.off('style.load', ensure);
@@ -126,6 +166,36 @@ export function FacilitiesLayer({ map, facilities, palette, onSelect, onHover }:
       }
     };
   }, [map, facilities, palette]);
+
+  // Fade towards the visibility the year asks for, one facility after another.
+  useEffect(() => {
+    const pinned = facilities.filter((f) => f.pinned === true);
+    const changing = pinned
+      .filter((f) => (visibleInYear(f, year) ? 1 : 0) !== (fades.current.get(f.slug)?.to ?? opacity.current.get(f.slug) ?? 1))
+      .sort((a, b) => (a.first_event_year ?? 0) - (b.first_event_year ?? 0));
+    if (changing.length === 0) return;
+    const now = performance.now();
+    changing.forEach((f, i) => {
+      fades.current.set(f.slug, {
+        from: opacity.current.get(f.slug) ?? 1,
+        to: visibleInYear(f, year) ? 1 : 0,
+        start: now + i * STAGGER_MS,
+      });
+    });
+    cancelAnimationFrame(rafRef.current);
+    const frame = () => {
+      const t = performance.now();
+      for (const [slug, fd] of fades.current) {
+        const k = Math.min(1, Math.max(0, (t - fd.start) / FADE_MS));
+        opacity.current.set(slug, fd.from + (fd.to - fd.from) * k);
+        if (k >= 1) fades.current.delete(slug);
+      }
+      pushRef.current?.();
+      if (fades.current.size > 0) rafRef.current = requestAnimationFrame(frame);
+    };
+    rafRef.current = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [year, facilities]);
 
   return null;
 }
