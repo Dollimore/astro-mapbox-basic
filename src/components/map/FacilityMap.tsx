@@ -10,7 +10,7 @@ import { LegendCanvas, type LegendItem } from '../kit/LegendCanvas.js';
 import { DetailSidebar, type DetailTone } from '../kit/DetailSidebar.js';
 import { ICON_PATHS, FACILITY_TYPES, FACILITY_TYPE_ICON } from '../kit/iconPaths.js';
 import { YEAR_MAX, visibleInYear } from '../../lib/timeline.js';
-import { loadFacilities } from '../../lib/loadData.js';
+import { loadFacilities, loadMarkets } from '../../lib/loadData.js';
 import { usePalette } from '../../lib/useStatusColours.js';
 import { getMode, setMode } from '../../theme/map-style.js';
 import { titleCase, formatCoords } from '../../lib/format.js';
@@ -45,6 +45,7 @@ function glyphBackground(type: (typeof FACILITY_TYPES)[number]): string {
 
 export function FacilityMap() {
   const facilities = useMemo(() => loadFacilities(), []);
+  const markets = useMemo(() => loadMarkets(), []);
   const pinned = useMemo(() => facilities.filter((f) => f.pinned), [facilities]);
   const [map, setMap] = useState<mapboxgl.Map | null>(null);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
@@ -139,7 +140,7 @@ export function FacilityMap() {
 
       {palette && <LegendCanvas mode="swatches" title="Status and type" items={legendItems} />}
 
-      <TimeDock year={year} onYearChange={setYear} shown={shown} total={pinned.length} />
+      <TimeDock year={year} onYearChange={setYear} shown={shown} total={pinned.length} facilities={facilities} markets={markets} />
 
       <DetailSidebar
         open={selected !== null}

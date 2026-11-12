@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { YEAR_MAX, YEAR_MIN } from '../../lib/timeline.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { YEAR_MAX, YEAR_MIN, visibleInYear } from '../../lib/timeline.js';
+import { PUBLISHED_MARKETS, checkAgainstRollups, inPublishedMarkets, liveMw, pipelineMw } from '../../lib/capacity.js';
+import type { Facility, Markets } from '../../data/schema.js';
 import './TimeDock.css';
 
 export type Era = { year: number; label: string; testId: string };
@@ -10,15 +12,89 @@ export const ERAS: Era[] = [
 ];
 
 const STEP_MS = 250;
+const COUNT_MS = 400;
+
+const MARKET_NAME: Record<string, string> = { singapore: 'Singapore', johor: 'Johor' };
+
+/** Eases toward `target` whenever it changes. Starts at the target (no count from zero). */
+function useCountUp(target: number): number {
+  const [value, setValue] = useState(target);
+  const valueRef = useRef(target);
+  valueRef.current = value;
+  useEffect(() => {
+    const from = valueRef.current;
+    if (from === target) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setValue(target);
+      return;
+    }
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / COUNT_MS);
+      const eased = 1 - (1 - t) ** 3;
+      setValue(t >= 1 ? target : from + (target - from) * eased);
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return value;
+}
+
+const fmtMw = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 });
+
+function MarketBlock({
+  slug,
+  all,
+  rollup,
+  year,
+}: {
+  slug: string;
+  all: Facility[];
+  rollup: Markets[string] | undefined;
+  year: number;
+}) {
+  const check = useMemo(
+    () => (rollup ? checkAgainstRollups(all, rollup.live_mw, rollup.pipeline_mw) : null),
+    [all, rollup],
+  );
+  // A market that fails the check never shows derived numbers, at any year.
+  const useDerived = check?.ok === true;
+  const visible = useMemo(() => all.filter((f) => visibleInYear(f, year)), [all, year]);
+  const live = useCountUp(useDerived ? liveMw(visible) : (check?.publishedLive ?? 0));
+  const pipeline = useCountUp(useDerived ? pipelineMw(visible) : (check?.publishedPipeline ?? 0));
+  const pct = live > 0 ? `${Math.round((pipeline / live) * 100)}%` : '\u2013';
+
+  return (
+    <div className="time-dock__market" data-testid={`market-${slug}`}>
+      <span className="time-dock__market-name">{MARKET_NAME[slug] ?? slug}</span>
+      <span className="time-dock__live mono">
+        <span data-testid={`live-${slug}`}>{fmtMw(live)}</span> MW live
+      </span>
+      <span className="time-dock__pipeline mono">
+        <span data-testid={`pipeline-${slug}`}>{fmtMw(pipeline)}</span> MW pipeline
+        <span className="time-dock__pct"> ({pct} of live)</span>
+      </span>
+      {!useDerived && (
+        <span className="time-dock__warn" data-testid={`rollup-note-${slug}`}>
+          Showing published totals. Derived figures differ.
+        </span>
+      )}
+    </div>
+  );
+}
 
 export type TimeDockProps = {
   year: number;
   onYearChange: (year: number) => void;
   shown: number;
   total: number;
+  facilities: Facility[];
+  markets: Markets;
 };
 
-export function TimeDock({ year, onYearChange, shown, total }: TimeDockProps) {
+export function TimeDock({ year, onYearChange, shown, total, facilities, markets }: TimeDockProps) {
   const [playing, setPlaying] = useState(false);
   const dockRef = useRef<HTMLDivElement>(null);
 
@@ -56,6 +132,13 @@ export function TimeDock({ year, onYearChange, shown, total }: TimeDockProps) {
     setPlaying(true);
   };
 
+  const byMarket = useMemo(() => {
+    const out: Record<string, Facility[]> = {};
+    for (const slug of PUBLISHED_MARKETS) out[slug] = [];
+    for (const f of facilities) if (inPublishedMarkets(f.market_slug)) out[f.market_slug]!.push(f);
+    return out;
+  }, [facilities]);
+
   const pct = (y: number) => (y - YEAR_MIN) / (YEAR_MAX - YEAR_MIN);
 
   return (
@@ -71,6 +154,11 @@ export function TimeDock({ year, onYearChange, shown, total }: TimeDockProps) {
         >
           {playing ? 'Pause' : 'Play'}
         </button>
+      </div>
+      <div className="time-dock__markets">
+        {[...PUBLISHED_MARKETS].map((slug) => (
+          <MarketBlock key={slug} slug={slug} all={byMarket[slug]!} rollup={markets[slug]} year={year} />
+        ))}
       </div>
       <div className="time-dock__track">
         <input
